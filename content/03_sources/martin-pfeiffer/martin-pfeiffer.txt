@@ -8,7 +8,7 @@ Date: 30 November 2026
 
 Text:
 
-A graphic designer and proprietor of Scooter Graphics. Based in the Pacific Northwest, Pfeiffer is best known for his shareware fonts based on Apple’s (link: /terms/espy text: Espy) family of typefaces and (link: /terms/nu-casual text: Nu Casual), a high resolution take on the bitmapped (link: /terms/casual text: Casual) font used on (link: /terms/newton-os text: Newton OS) devices.
+A graphic designer and proprietor of [Scooter Graphics](https://www.scootergraphics.com/). Based in the Pacific Northwest, Pfeiffer is known for his shareware fonts based on Apple’s (link: /terms/espy text: Espy) family of (link: /terms/bitmap text: bitmap) typefaces and (link: /terms/nu-casual text: Nu Casual), a high resolution take on the (link: /terms/casual text: Casual) font used on (link: /terms/newton-os text: Newton OS) devices.
 
 ----
 
