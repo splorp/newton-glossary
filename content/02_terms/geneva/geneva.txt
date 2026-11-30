@@ -35,6 +35,7 @@ Related:
 - /terms/font-spec
 - /terms/font-style
 - /terms/new-york
+- /terms/nu-casual
 - /terms/point
 - /terms/simple
 - /terms/style-run

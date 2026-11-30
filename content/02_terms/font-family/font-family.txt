@@ -27,6 +27,7 @@ Related:
 - /terms/font-style
 - /terms/geneva
 - /terms/new-york
+- /terms/nu-casual
 - /terms/point
 - /terms/simple
 - /terms/style-run

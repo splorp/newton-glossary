@@ -1,0 +1,18 @@
+Title: Martin P. Pfeiffer
+
+----
+
+Date: 30 November 2026
+
+----
+
+Text:
+
+A graphic designer and proprietor of Scooter Graphics. Based in the Pacific Northwest, Pfeiffer is best known for his shareware fonts based on Apple’s (link: /terms/espy text: Espy) family of typefaces and (link: /terms/nu-casual text: Nu Casual), a high resolution take on the bitmapped (link: /terms/casual text: Casual) font used on (link: /terms/newton-os text: Newton OS) devices.
+
+----
+
+Resource:
+
+- [Scooter Graphics Website](https://www.scootergraphics.com/)
+- [Scooter Graphics: Fontware](https://www.scootergraphics.com/fontware.html)
