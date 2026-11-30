@@ -37,7 +37,7 @@ Sources: 256
 #### Summary of changes:
 
 + Added 24 new terms
-+ Added 2 new source
++ Added 2 new sources
 + Updated and expanded dozens of existing entries and related terms
 + Updated [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt) to version [2.1](https://github.com/ai-robots-txt/ai.robots.txt/releases/tag/v2.1)
 + Updated [Kirby](https://getkirby.com/) to version [5.6.3](https://github.com/getkirby/kirby/releases/tag/5.6.3)
