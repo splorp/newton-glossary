@@ -35,6 +35,7 @@ Related:
 - /terms/echo
 - /terms/flip
 - /terms/gong
+- /terms/grind
 - /terms/hot-dog-song
 - /terms/keysound
 - /terms/notepad-scroll-sound

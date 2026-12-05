@@ -37,6 +37,7 @@ Related:
 - /terms/extras-drawer
 - /terms/going-up-in-smoke
 - /terms/gong
+- /terms/grind
 - /terms/hot-dog-song
 - /terms/keysound
 - /terms/out-there

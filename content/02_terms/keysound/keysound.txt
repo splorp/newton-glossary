@@ -36,6 +36,7 @@ Related:
 - /terms/drawer-opening
 - /terms/echo
 - /terms/gong
+- /terms/grind
 - /terms/hot-dog-song
 - /terms/newtonscript
 - /terms/out-there

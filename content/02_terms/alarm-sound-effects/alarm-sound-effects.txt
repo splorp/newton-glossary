@@ -38,6 +38,7 @@ Related:
 - /terms/drawer-opening
 - /terms/echo
 - /terms/gong
+- /terms/grind
 - /terms/hot-dog-song
 - /terms/keysound
 - /terms/notification-alert

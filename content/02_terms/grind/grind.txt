@@ -1,0 +1,63 @@
+Title: Grind
+
+----
+
+Date: 05 December 2026
+
+----
+
+Text:
+
+The (link: /terms/action-sound-effects text: action sound effect) that is played when entering an item using the (link: /terms/calculator text: Calculator) application, mimicking a mechanical printer.
+
+----
+
+Related:
+
+- /terms/action-sound-effects
+- /terms/alarm-sound
+- /terms/alarm-sound-effects
+- /terms/alarm-wakeup
+- /terms/alert-sound
+- /terms/bell
+- /terms/birdie
+- /terms/boot-up-chime
+- /terms/buzzer
+- /terms/chirp
+- /terms/chord
+- /terms/clank
+- /terms/click
+- /terms/delete
+- /terms/do-re-mi
+- /terms/drawer-closing
+- /terms/drawer-opening
+- /terms/echo
+- /terms/going-up-in-smoke
+- /terms/gong
+- /terms/hot-dog-song
+- /terms/keysound
+- /terms/out-there
+- /terms/page-flipping
+- /terms/paper-crumpling
+- /terms/pen-sound-effects
+- /terms/plunk
+- /terms/poof-it
+- /terms/poof
+- /terms/psssssst
+- /terms/scrub
+- /terms/sound
+- /terms/spring
+- /terms/squeak
+- /terms/trill
+- /terms/typewriter
+- /terms/volume
+- /terms/wheep
+- /terms/whoop
+- /terms/xylo
+- /terms/zig-zag
+
+----
+
+Source:
+
+- /sources/newton-notepad

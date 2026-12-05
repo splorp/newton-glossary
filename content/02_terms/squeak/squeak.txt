@@ -34,6 +34,7 @@ Related:
 - /terms/drawer-opening
 - /terms/echo
 - /terms/gong
+- /terms/grind
 - /terms/heavy-mark
 - /terms/highlight
 - /terms/highlight-mode
