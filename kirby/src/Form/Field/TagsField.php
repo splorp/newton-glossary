@@ -53,6 +53,9 @@ class TagsField extends OptionsField
 	#[Prop]
 	protected bool $sort = false;
 
+	/**
+	 * @return 'all'|'options'
+	 */
 	public function accept(): string
 	{
 		return match ($this->accept) {
@@ -63,7 +66,7 @@ class TagsField extends OptionsField
 
 	public function default(): array
 	{
-		return parent::default() ?? [];
+		return Str::split(parent::default(), $this->separator());
 	}
 
 	public function fill(mixed $value): static
@@ -98,15 +101,6 @@ class TagsField extends OptionsField
 		return A::join($this->value, $this->separator() . ' ');
 	}
 
-	protected function validations(): array
-	{
-		return [
-			'max',
-			'min',
-			'accepted' => fn ($value) => $this->validateAcceptedOptions($value)
-		];
-	}
-
 	protected function validateAcceptedOptions(array $value): void
 	{
 		if ($this->accept() === 'all' || $value === []) {
@@ -114,5 +108,14 @@ class TagsField extends OptionsField
 		}
 
 		Validations::options($this, $value);
+	}
+
+	protected function validations(): array
+	{
+		return [
+			'max',
+			'min',
+			'accepted' => fn ($value) => $this->validateAcceptedOptions($value)
+		];
 	}
 }

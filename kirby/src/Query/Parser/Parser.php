@@ -85,6 +85,37 @@ class Parser
 	}
 
 	/**
+	 * Parses a list of arguments
+	 */
+	protected function argumentList(): ArgumentListNode
+	{
+		return new ArgumentListNode(
+			arguments: $this->consumeList(TokenType::T_CLOSE_PAREN)
+		);
+	}
+
+	/**
+	 * Parses arithmetic expressions with proper precedence
+	 */
+	protected function arithmetic(): Node
+	{
+		$left = $this->term();
+
+		while ($token = $this->consumeAny([
+			TokenType::T_PLUS,
+			TokenType::T_MINUS
+		])) {
+			$left = new ArithmeticNode(
+				left: $left,
+				operator: $token->lexeme,
+				right: $this->term()
+			);
+		}
+
+		return $left;
+	}
+
+	/**
 	 * Parses an array
 	 */
 	protected function array(): ArrayListNode|null
@@ -96,16 +127,6 @@ class Parser
 		}
 
 		return null;
-	}
-
-	/**
-	 * Parses a list of arguments
-	 */
-	protected function argumentList(): ArgumentListNode
-	{
-		return new ArgumentListNode(
-			arguments: $this->consumeList(TokenType::T_CLOSE_PAREN)
-		);
 	}
 
 	/**
@@ -143,6 +164,33 @@ class Parser
 	}
 
 	/**
+	 * Parses comparison expressions with proper precedence
+	 */
+	protected function comparison(): Node
+	{
+		$left = $this->arithmetic();
+
+		while ($token = $this->consumeAny([
+			TokenType::T_EQUAL,
+			TokenType::T_IDENTICAL,
+			TokenType::T_NOT_EQUAL,
+			TokenType::T_NOT_IDENTICAL,
+			TokenType::T_LESS_THAN,
+			TokenType::T_LESS_EQUAL,
+			TokenType::T_GREATER_THAN,
+			TokenType::T_GREATER_EQUAL
+		])) {
+			$left = new ComparisonNode(
+				left: $left,
+				operator: $token->lexeme,
+				right: $this->arithmetic()
+			);
+		}
+
+		return $left;
+	}
+
+	/**
 	 * Collect the next token of a type
 	 *
 	 * @throws Exception when next token is not of specified type
@@ -164,6 +212,8 @@ class Parser
 
 	/**
 	 * Move to next token if of any specific type
+	 *
+	 * @param list<TokenType> $types
 	 */
 	protected function consumeAny(array $types): Token|false
 	{
@@ -177,7 +227,9 @@ class Parser
 	}
 
 	/**
-	 * Collect all list element until closing token
+	 * Collect all list elements until closing token
+	 *
+	 * @return list<Node>
 	 */
 	protected function consumeList(TokenType $until): array
 	{
@@ -218,33 +270,6 @@ class Parser
 	}
 
 	/**
-	 * Parses comparison expressions with proper precedence
-	 */
-	protected function comparison(): Node
-	{
-		$left = $this->arithmetic();
-
-		while ($token = $this->consumeAny([
-			TokenType::T_EQUAL,
-			TokenType::T_IDENTICAL,
-			TokenType::T_NOT_EQUAL,
-			TokenType::T_NOT_IDENTICAL,
-			TokenType::T_LESS_THAN,
-			TokenType::T_LESS_EQUAL,
-			TokenType::T_GREATER_THAN,
-			TokenType::T_GREATER_EQUAL
-		])) {
-			$left = new ComparisonNode(
-				left: $left,
-				operator: $token->lexeme,
-				right: $this->arithmetic()
-			);
-		}
-
-		return $left;
-	}
-
-	/**
 	 * Parses a grouping (e.g. closure)
 	 */
 	protected function grouping(): ClosureNode|Node|null
@@ -255,17 +280,14 @@ class Parser
 			if ($this->consume(TokenType::T_ARROW)) {
 				$expression = $this->expression();
 
-				/**
-				 * Assert that all elements are VariableNodes
-				 * @var VariableNode[] $list
-				 */
 				foreach ($list as $element) {
 					if ($element instanceof VariableNode === false) {
 						throw new Exception('Expecting only variables in closure argument list');
 					}
 				}
 
-				$arguments = array_map(fn ($element) => $element->name, $list);
+				/** @var list<VariableNode> $list */
+				$arguments = array_map(fn (VariableNode $element) => $element->name, $list);
 
 				return new ClosureNode(
 					arguments: $arguments,
@@ -372,49 +394,6 @@ class Parser
 	}
 
 	/**
-	 * Parses arithmetic expressions with proper precedence
-	 */
-	protected function arithmetic(): Node
-	{
-		$left = $this->term();
-
-		while ($token = $this->consumeAny([
-			TokenType::T_PLUS,
-			TokenType::T_MINUS
-		])) {
-			$left = new ArithmeticNode(
-				left: $left,
-				operator: $token->lexeme,
-				right: $this->term()
-			);
-		}
-
-		return $left;
-	}
-
-	/**
-	 * Parses multiplication, division, and modulo expressions
-	 */
-	protected function term(): Node
-	{
-		$left = $this->unary();
-
-		while ($token = $this->consumeAny([
-			TokenType::T_MULTIPLY,
-			TokenType::T_DIVIDE,
-			TokenType::T_MODULO
-		])) {
-			$left = new ArithmeticNode(
-				left: $left,
-				operator: $token->lexeme,
-				right: $this->unary()
-			);
-		}
-
-		return $left;
-	}
-
-	/**
 	 * Parses logical OR expressions,
 	 * which bind looser than logical AND
 	 * @since 5.7.0
@@ -467,6 +446,28 @@ class Parser
 	}
 
 	/**
+	 * Parses multiplication, division, and modulo expressions
+	 */
+	protected function term(): Node
+	{
+		$left = $this->unary();
+
+		while ($token = $this->consumeAny([
+			TokenType::T_MULTIPLY,
+			TokenType::T_DIVIDE,
+			TokenType::T_MODULO
+		])) {
+			$left = new ArithmeticNode(
+				left: $left,
+				operator: $token->lexeme,
+				right: $this->unary()
+			);
+		}
+
+		return $left;
+	}
+
+	/**
 	 * Checks for and parses a ternary expression
 	 * (full `a ? b : c` or elvis shorthand `a ?: c`)
 	 */
@@ -512,7 +513,7 @@ class Parser
 			// fold negative number literals, e.g. `-1`
 			if (
 				$value instanceof LiteralNode &&
-				(is_int($value->value) || is_float($value->value))
+				(is_int($value->value) === true || is_float($value->value) === true)
 			) {
 				return new LiteralNode(-$value->value);
 			}

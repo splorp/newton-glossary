@@ -16,12 +16,14 @@ use Kirby\Toolkit\Date;
  */
 abstract class DateTimeField extends InputField
 {
+	use Mixin\After;
+	use Mixin\Before;
 	use Mixin\Icon;
 
 	public const ISO = 'Y-m-d H:i:s';
 
 	#[Prop]
-	protected string|null $display = null;
+	protected array|string|null $display = null;
 
 	/**
 	 * Defines a custom format that is used when the field is saved
@@ -31,11 +33,12 @@ abstract class DateTimeField extends InputField
 
 	#[Prop]
 	protected string|null $max = null;
+
 	#[Prop]
 	protected string|null $min = null;
+
 	#[Prop(setter: 'setStep')]
 	protected array $step = [];
-
 	protected Date|null $value = null;
 
 	public function default(): string|null
@@ -72,7 +75,6 @@ abstract class DateTimeField extends InputField
 			return null;
 		}
 
-		// if `step` option is set, round to nearest step
 		if ($step = $this->step()) {
 			$step = Date::stepConfig($step);
 			$value->round($step['unit'], $step['size']);
@@ -100,13 +102,6 @@ abstract class DateTimeField extends InputField
 	public function toStoredValue(): string
 	{
 		return $this->value?->format($this->format()) ?? '';
-	}
-
-	protected function validations(): array
-	{
-		return [
-			'minMax' => fn ($value) => $this->validateMinMax($value)
-		];
 	}
 
 	protected function validateMinMax(mixed $value): void
@@ -142,5 +137,12 @@ abstract class DateTimeField extends InputField
 				data: [$this->type() => $max->format($format)]
 			);
 		}
+	}
+
+	protected function validations(): array
+	{
+		return [
+			'minMax' => fn ($value) => $this->validateMinMax($value)
+		];
 	}
 }

@@ -24,12 +24,28 @@ use Throwable;
 class Database
 {
 	/**
+	 * A global array of started connections
+	 *
+	 * @var array<string, Database>
+	 */
+	public static array $connections = [];
+
+	/**
+	 * Available database types with their Sql class and DSN builder
+	 *
+	 * @var array<string, array{sql: class-string<Sql>, dsn: Closure(array): string}>
+	 */
+	public static array $types = [];
+
+	/**
 	 * The number of affected rows for the last query
 	 */
 	protected int|null $affected = null;
 
 	/**
 	 * Whitelist for column names
+	 *
+	 * @var array<string, list<string>>
 	 */
 	protected array $columnWhitelist = [];
 
@@ -39,15 +55,9 @@ class Database
 	protected PDO|null $connection = null;
 
 	/**
-	 * A global array of started connections
-	 */
-	public static array $connections = [];
-
-	/**
 	 * Database name
 	 */
 	protected string $database;
-
 	protected string $dsn;
 
 	/**
@@ -92,11 +102,15 @@ class Database
 
 	/**
 	 * List of existing tables in the database
+	 *
+	 * @var array<int, string>|null
 	 */
 	protected array|null $tables = null;
 
 	/**
 	 * An array with all queries which are being made
+	 *
+	 * @var list<array>
 	 */
 	protected array $trace = [];
 
@@ -104,8 +118,6 @@ class Database
 	 * The database type (mysql, sqlite)
 	 */
 	protected string $type;
-
-	public static array $types = [];
 
 	/**
 	 * Creates a new Database instance
@@ -116,23 +128,21 @@ class Database
 	}
 
 	/**
-	 * Returns one of the started instances
+	 * Magic way to start queries for tables by
+	 * using a method named like the table.
+	 * I.e. $db->users()->all()
 	 */
-	public static function instance(string|null $id = null): static|null
+	public function __call(string $method, mixed $arguments = null): Query
 	{
-		if ($id === null) {
-			return A::last(static::$connections);
-		}
-
-		return static::$connections[$id] ?? null;
+		return $this->table($method);
 	}
 
 	/**
-	 * Returns all started instances
+	 * Returns the number of affected rows for the last query
 	 */
-	public static function instances(): array
+	public function affected(): int|null
 	{
-		return static::$connections;
+		return $this->affected;
 	}
 
 	/**
@@ -169,8 +179,12 @@ class Database
 			);
 		}
 
-		// try to connect
-		$connection = new PDO($dsn, $options['user'], $options['password']);
+		// try to connect; `PDO::connect()` returns the driver's
+		// subclass, e.g. `Pdo\Sqlite` with `createFunction()`
+		// TODO: only use `PDO::connect()` once PHP 8.4 is required
+		$connection = method_exists(PDO::class, 'connect')
+			? PDO::connect($dsn, $options['user'], $options['password'])
+			: new PDO($dsn, $options['user'], $options['password']);
 		$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 		$connection->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
 
@@ -188,10 +202,8 @@ class Database
 		$this->dsn        = $dsn;
 		$this->connection = $connection;
 
-		// store the connection
 		static::$connections[$this->id] = $this;
 
-		// return the connection
 		return $this->connection;
 	}
 
@@ -204,30 +216,48 @@ class Database
 	}
 
 	/**
-	 * Sets the exception mode
-	 *
-	 * @return $this
+	 * Creates a new table
 	 */
-	public function fail(bool $fail = true): static
+	public function createTable(string $table, array $columns = []): bool
 	{
-		$this->fail = $fail;
-		return $this;
+		$sql     = $this->sql()->createTable($table, $columns);
+		$queries = Str::split($sql['query'], ';');
+
+		foreach ($queries as $query) {
+			$query = trim($query);
+
+			if ($this->execute($query, $sql['bindings']) === false) {
+				return false;
+			}
+		}
+
+		// update cache
+		if (in_array($table, $this->tables ?? [], true) !== true) {
+			$this->tables[] = $table;
+		}
+
+		return true;
 	}
 
 	/**
-	 * Returns the used database type
+	 * Drops a table
 	 */
-	public function type(): string
+	public function dropTable(string $table): bool
 	{
-		return $this->type;
-	}
+		$sql = $this->sql()->dropTable($table);
 
-	/**
-	 * Returns the used table name prefix
-	 */
-	public function prefix(): string|null
-	{
-		return $this->prefix;
+		if ($this->execute($sql['query'], $sql['bindings']) !== true) {
+			return false;
+		}
+
+		// update cache
+		$key = array_search($table, $this->tables ?? []);
+
+		if ($key !== false) {
+			unset($this->tables[$key]);
+		}
+
+		return true;
 	}
 
 	/**
@@ -240,68 +270,23 @@ class Database
 	}
 
 	/**
-	 * Adds a value to the db trace and also
-	 * returns the entire trace if nothing is specified
+	 * Executes a sql query, which is expected
+	 * to not return a set of results
 	 */
-	public function trace(array|null $data = null): array
+	public function execute(string $query, array $bindings = []): bool
 	{
-		// return the full trace
-		if ($data === null) {
-			return $this->trace;
-		}
-
-		// add a new entry to the trace
-		$this->trace[] = $data;
-
-		return $this->trace;
+		return $this->lastResult = $this->hit($query, $bindings);
 	}
 
 	/**
-	 * Returns the number of affected rows for the last query
+	 * Sets the exception mode
+	 *
+	 * @return $this
 	 */
-	public function affected(): int|null
+	public function fail(bool $fail = true): static
 	{
-		return $this->affected;
-	}
-
-	/**
-	 * Returns the last id if available
-	 */
-	public function lastId(): int|null
-	{
-		return $this->lastId;
-	}
-
-	/**
-	 * Returns the last query
-	 */
-	public function lastQuery(): string|null
-	{
-		return $this->lastQuery;
-	}
-
-	/**
-	 * Returns the last set of results
-	 */
-	public function lastResult()
-	{
-		return $this->lastResult;
-	}
-
-	/**
-	 * Returns the last db error
-	 */
-	public function lastError(): Throwable|null
-	{
-		return $this->lastError;
-	}
-
-	/**
-	 * Returns the name of the database
-	 */
-	public function name(): string|null
-	{
-		return $this->database;
+		$this->fail = $fail;
+		return $this;
 	}
 
 	/**
@@ -317,7 +302,7 @@ class Database
 			// bind parameters to statement
 			foreach ($bindings as $parameter => $value) {
 				// positional parameters start at 1
-				if (is_int($parameter)) {
+				if (is_int($parameter) === true) {
 					$parameter++;
 				}
 
@@ -330,6 +315,7 @@ class Database
 
 				$this->statement->bindValue($parameter, $value, $type);
 			}
+
 			$this->statement->execute();
 
 			$this->affected  = $this->statement->rowCount();
@@ -378,6 +364,76 @@ class Database
 
 		// return true or false on success or failure
 		return $this->lastError === null;
+	}
+
+	/**
+	 * Returns one of the started instances
+	 */
+	public static function instance(string|null $id = null): static|null
+	{
+		if ($id === null) {
+			return A::last(static::$connections);
+		}
+
+		return static::$connections[$id] ?? null;
+	}
+
+	/**
+	 * Returns all started instances
+	 *
+	 * @return array<string, Database>
+	 */
+	public static function instances(): array
+	{
+		return static::$connections;
+	}
+
+	/**
+	 * Returns the last db error
+	 */
+	public function lastError(): Throwable|null
+	{
+		return $this->lastError;
+	}
+
+	/**
+	 * Returns the last id if available
+	 */
+	public function lastId(): int|null
+	{
+		return $this->lastId;
+	}
+
+	/**
+	 * Returns the last query
+	 */
+	public function lastQuery(): string|null
+	{
+		return $this->lastQuery;
+	}
+
+	/**
+	 * Returns the last set of results
+	 */
+	public function lastResult()
+	{
+		return $this->lastResult;
+	}
+
+	/**
+	 * Returns the name of the database
+	 */
+	public function name(): string|null
+	{
+		return $this->database;
+	}
+
+	/**
+	 * Returns the used table name prefix
+	 */
+	public function prefix(): string|null
+	{
+		return $this->prefix;
 	}
 
 	/**
@@ -449,15 +505,6 @@ class Database
 	}
 
 	/**
-	 * Executes a sql query, which is expected
-	 * to not return a set of results
-	 */
-	public function execute(string $query, array $bindings = []): bool
-	{
-		return $this->lastResult = $this->hit($query, $bindings);
-	}
-
-	/**
 	 * Returns the correct Sql generator instance
 	 * for the type of database
 	 */
@@ -478,27 +525,36 @@ class Database
 	}
 
 	/**
-	 * Checks if a table exists in the current database
+	 * Adds a value to the db trace and also
+	 * returns the entire trace if nothing is specified
+	 *
+	 * @return list<array>
 	 */
-	public function validateTable(string $table): bool
+	public function trace(array|null $data = null): array
 	{
-		if ($this->tables === null) {
-			// Get the list of tables from the database
-			$sql     = $this->sql()->tables();
-			$results = $this->query($sql['query'], $sql['bindings']);
-
-			if ($results) {
-				$this->tables = $results->pluck('name');
-			} else {
-				return false;
-			}
+		// return the full trace
+		if ($data === null) {
+			return $this->trace;
 		}
 
-		return in_array($table, $this->tables, true) === true;
+		// add a new entry to the trace
+		$this->trace[] = $data;
+
+		return $this->trace;
+	}
+
+	/**
+	 * Returns the used database type
+	 */
+	public function type(): string
+	{
+		return $this->type;
 	}
 
 	/**
 	 * Checks if a column exists in a specified table
+	 *
+	 * @throws \PDOException if the tables or columns cannot be listed
 	 */
 	public function validateColumn(string $table, string $column): bool
 	{
@@ -512,67 +568,38 @@ class Database
 			$sql     = $this->sql()->columns($table);
 			$results = $this->query($sql['query'], $sql['bindings']);
 
-			if ($results) {
-				$this->columnWhitelist[$table] = $results->pluck('name');
-			} else {
-				return false;
+			// a failed lookup doesn't mean the column is missing
+			if ($this->lastError !== null) {
+				throw $this->lastError;
 			}
+
+			$this->columnWhitelist[$table] = $results->pluck('name');
 		}
 
 		return in_array($column, $this->columnWhitelist[$table], true) === true;
 	}
 
 	/**
-	 * Creates a new table
+	 * Checks if a table exists in the current database
+	 *
+	 * @throws \PDOException if the tables cannot be listed
 	 */
-	public function createTable(string $table, array $columns = []): bool
+	public function validateTable(string $table): bool
 	{
-		$sql     = $this->sql()->createTable($table, $columns);
-		$queries = Str::split($sql['query'], ';');
+		if ($this->tables === null) {
+			// Get the list of tables from the database
+			$sql     = $this->sql()->tables();
+			$results = $this->query($sql['query'], $sql['bindings']);
 
-		foreach ($queries as $query) {
-			$query = trim($query);
-
-			if ($this->execute($query, $sql['bindings']) === false) {
-				return false;
+			// a failed lookup doesn't mean the table is missing
+			if ($this->lastError !== null) {
+				throw $this->lastError;
 			}
+
+			$this->tables = $results->pluck('name');
 		}
 
-		// update cache
-		if (in_array($table, $this->tables ?? [], true) !== true) {
-			$this->tables[] = $table;
-		}
-
-		return true;
-	}
-
-	/**
-	 * Drops a table
-	 */
-	public function dropTable(string $table): bool
-	{
-		$sql = $this->sql()->dropTable($table);
-		if ($this->execute($sql['query'], $sql['bindings']) !== true) {
-			return false;
-		}
-
-		// update cache
-		$key = array_search($table, $this->tables ?? []);
-		if ($key !== false) {
-			unset($this->tables[$key]);
-		}
-
-		return true;
-	}
-
-	/**
-	 * Magic way to start queries for tables by
-	 * using a method named like the table.
-	 * I.e. $db->users()->all()
-	 */
-	public function __call(string $method, mixed $arguments = null): Query
-	{
-		return $this->table($method);
+		return in_array($table, $this->tables, true) === true;
 	}
 }
 

@@ -29,8 +29,12 @@ class ToggleField extends InputField
 	 */
 	#[Prop]
 	protected array|string|null $text = null;
-
 	protected bool|null $value = null;
+
+	public function default(): bool
+	{
+		return static::toBool(parent::default());
+	}
 
 	public function fill(mixed $value): static
 	{
@@ -39,6 +43,9 @@ class ToggleField extends InputField
 		);
 	}
 
+	/**
+	 * @return array<HtmlString>|HtmlString|null
+	 */
 	public function text(): array|HtmlString|null
 	{
 		$text = $this->text;
@@ -60,27 +67,27 @@ class ToggleField extends InputField
 		);
 	}
 
-	public function toFormValue(): bool
-	{
-		return $this->value ?? $this->default() ?? false;
-	}
-
 	public static function toBool(mixed $value): bool
 	{
 		return in_array($value, [true, 'true', 1, '1', 'on'], true) === true;
 	}
 
-	protected function validations(): array
+	public function toFormValue(): bool
 	{
-		return [
-			'boolean',
-			'required' => fn () => $this->validateRequired()
-		];
+		return $this->value ?? $this->default();
+	}
+
+	public function toStoredValue(): string
+	{
+		return $this->toFormValue() === true ? 'true' : 'false';
 	}
 
 	protected function validateRequired(): void
 	{
-		if ($this->isRequired() === false) {
+		if (
+			$this->isRequired() === false ||
+			$this->isActive() === false
+		) {
 			return;
 		}
 
@@ -92,5 +99,13 @@ class ToggleField extends InputField
 				message: $this->i18n('field.required')
 			);
 		}
+	}
+
+	protected function validations(): array
+	{
+		return [
+			'boolean',
+			'required' => fn () => $this->validateRequired()
+		];
 	}
 }

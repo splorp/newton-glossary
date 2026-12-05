@@ -12,6 +12,8 @@ use Kirby\Cms\User;
  * @since     6.0.0
  *
  * @unstable
+ *
+ * @extends ModelSettingsDropdownController<User>
  */
 class UserSettingsDropdownController extends ModelSettingsDropdownController
 {
@@ -81,6 +83,15 @@ class UserSettingsDropdownController extends ModelSettingsDropdownController
 				'drawer'   => $url . '/security',
 				'icon'     => 'lock',
 				'text'     => $this->i18n('security')
+			];
+
+			$options[] = '-';
+		} elseif ($this->kirby->auth()->methods()->has('password') === true) {
+			$options[] = [
+				'dialog'   => $url . '/changePassword',
+				'icon'     => 'key',
+				'text'     => $this->i18n('user.' . ($this->model->hasPassword() === true ? 'changePassword' : 'setPassword')),
+				'disabled' => $this->isDisabledOption('changePassword')
 			];
 
 			$options[] = '-';

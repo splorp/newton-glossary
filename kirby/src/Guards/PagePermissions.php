@@ -2,7 +2,6 @@
 
 namespace Kirby\Guards;
 
-use Kirby\Cms\Model;
 use Kirby\Cms\Page;
 
 /**
@@ -11,28 +10,14 @@ use Kirby\Cms\Page;
  * @copyright Bastian Allgeier
  * @license   https://getkirby.com/license
  * @since     6.0.0
+ *
+ * @extends ModelPermissions<Page>
  */
 class PagePermissions extends ModelPermissions
 {
-	/**
-	 * @var Page
-	 */
-	protected Model $model;
-
 	public function category(): string
 	{
 		return 'pages';
-	}
-
-	public function error(string $key, array $data = []): never
-	{
-		parent::error(
-			key: 'page.' . $key . '.permission',
-			data: [
-				'slug' => $this->model->slug(),
-				...$data
-			]
-		);
 	}
 
 	/**
@@ -50,5 +35,16 @@ class PagePermissions extends ModelPermissions
 	protected function ensureToPublish(): void
 	{
 		$this->ensureSetting('changeStatus');
+	}
+
+	protected function error(string $key, array $data = []): never
+	{
+		parent::error(
+			key: 'page.' . $key . '.permission',
+			data: [
+				'slug' => $this->model->slug(),
+				...$data
+			]
+		);
 	}
 }

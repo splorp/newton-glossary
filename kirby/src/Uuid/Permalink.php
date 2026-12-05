@@ -21,21 +21,34 @@ class Permalink
 	) {
 	}
 
+	public function __toString(): string
+	{
+		return $this->url();
+	}
+
+	/**
+	 * Creates a permalink for a page or file UUID string,
+	 * e.g. `page://my-page-uuid`
+	 */
 	public static function for(string $uuid): static|null
 	{
-		if ($uuid = Uuid::from($uuid, ['page', 'file'])) {
-			return new static($uuid);
+		if ($object = Uuid::from($uuid, ['page', 'file'])) {
+			return new static($object);
 		}
 
 		return null;
 	}
 
+	/**
+	 * Creates a permalink from its URL,
+	 * e.g. `https://example.com/@/page/my-page-uuid`
+	 */
 	public static function from(string $url): static|null
 	{
 		if ($path = Str::after($url, '/@/')) {
 			$path = explode('/', $path);
 
-			return static::for($path[0] . '://' . $path[1]);
+			return static::for($path[0] . '://' . ($path[1] ?? ''));
 		}
 
 		return null;
@@ -65,10 +78,5 @@ class Permalink
 	public function uuid(): FileUuid|PageUuid
 	{
 		return $this->uuid;
-	}
-
-	public function __toString(): string
-	{
-		return $this->url();
 	}
 }

@@ -38,20 +38,19 @@ class NumberField extends InputField
 	 */
 	#[Prop]
 	protected float|string|null $step = null;
-
 	protected float|null $value = null;
-
-	public function fill(mixed $value): static
-	{
-		return parent::fill(
-			value: static::toNumber($value)
-		);
-	}
 
 	public function default(): float|null
 	{
 		return static::toNumber(
 			value: parent::default()
+		);
+	}
+
+	public function fill(mixed $value): static
+	{
+		return parent::fill(
+			value: static::toNumber($value)
 		);
 	}
 
@@ -65,6 +64,9 @@ class NumberField extends InputField
 		return $this->min;
 	}
 
+	/**
+	 * @return float|'any'|null
+	 */
 	public function step(): float|string|null
 	{
 		return match ($this->step) {
@@ -84,6 +86,11 @@ class NumberField extends InputField
 			is_float($value) => $value,
 			default          => (float)$value,
 		};
+	}
+
+	public function toStoredValue(): float|string
+	{
+		return $this->toFormValue() ?? '';
 	}
 
 	protected function validations(): array

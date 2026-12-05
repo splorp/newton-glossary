@@ -26,7 +26,7 @@ class DateField extends DateTimeField
 	 * used to display the field in the Panel
 	 */
 	#[Prop]
-	protected string|null $display = 'YYYY-MM-DD';
+	protected array|string|null $display = 'YYYY-MM-DD';
 
 	/**
 	 * Defines a custom format that is used when the field is saved
@@ -78,7 +78,7 @@ class DateField extends DateTimeField
 
 	public function display(): string
 	{
-		$display = (string)($this->i18n($this->display) ?? $this->display);
+		$display = (string)$this->i18n($this->display);
 
 		// a date marker is uppercase, whatever case it was written in,
 		// but what the pattern escapes is printed as it is
@@ -139,6 +139,9 @@ class DateField extends DateTimeField
 		]);
 	}
 
+	/**
+	 * @return array<string, mixed>|false
+	 */
 	public function time(): array|bool
 	{
 		if ($this->time === false) {

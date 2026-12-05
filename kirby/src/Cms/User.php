@@ -27,7 +27,7 @@ use SensitiveParameter;
  * @license   https://getkirby.com/license
  *
  * @use HasSiblings<Users>
- * @method UserUuid uuid()
+ * @method UserUuid|null uuid()
  */
 class User extends ModelWithContent
 {
@@ -44,7 +44,7 @@ class User extends ModelWithContent
 	protected string|null $email;
 	protected string $hash;
 	protected string $id;
-	protected array|null $inventory = null;
+	protected Inventory|null $inventory = null;
 	protected string|null $language;
 	protected Field|string|null $name;
 	protected string|null $password;
@@ -161,7 +161,9 @@ class User extends ModelWithContent
 				'users/' . $this->role(),
 				'users/default'
 			);
-		} catch (Exception) {
+		} catch (Exception $e) {
+			UserBlueprint::throwUnlessMissing($e);
+
 			return $this->blueprint ??= new UserBlueprint([
 				'model' => $this,
 				'name'  => 'default',
@@ -171,10 +173,22 @@ class User extends ModelWithContent
 	}
 
 	/**
+	 * Creates a new instance with the same initial properties,
+	 * but lets it read the credentials again from disk
+	 */
+	#[BlockCollectionAccess]
+	public function clone(array $props = []): static
+	{
+		$props['credentials'] ??= null;
+
+		return parent::clone($props);
+	}
+
+	/**
 	 * Prepares the content for the write method
 	 * @internal
 	 *
-	 * @param string|null $languageCode Not used so far
+	 * @param $languageCode Not used so far
 	 */
 	public function contentFileData(
 		array $data,
@@ -274,15 +288,11 @@ class User extends ModelWithContent
 	 * children and content files
 	 */
 	#[BlockCollectionAccess]
-	public function inventory(): array
+	public function inventory(): Inventory
 	{
-		if ($this->inventory !== null) {
-			return $this->inventory;
-		}
-
 		$kirby = $this->kirby();
 
-		return $this->inventory = Inventory::for(
+		return $this->inventory ??= new Inventory(
 			$this->root(),
 			$kirby->contentExtension(),
 			$kirby->contentIgnore(),
@@ -331,6 +341,25 @@ class User extends ModelWithContent
 	}
 
 	/**
+	 * Checks if the user is the last one
+	 * with the admin role
+	 */
+	public function isLastAdmin(): bool
+	{
+		return
+			$this->role()->isAdmin() === true &&
+			$this->kirby()->users()->filter('role', 'admin')->count() <= 1;
+	}
+
+	/**
+	 * Checks if the user is the last user
+	 */
+	public function isLastUser(): bool
+	{
+		return $this->kirby()->users()->count() === 1;
+	}
+
+	/**
 	 * Checks if the user is listable by the current user
 	 * @since 5.4.0
 	 */
@@ -350,25 +379,6 @@ class User extends ModelWithContent
 	public function isLoggedIn(): bool
 	{
 		return $this->is($this->kirby()->user());
-	}
-
-	/**
-	 * Checks if the user is the last one
-	 * with the admin role
-	 */
-	public function isLastAdmin(): bool
-	{
-		return
-			$this->role()->isAdmin() === true &&
-			$this->kirby()->users()->filter('role', 'admin')->count() <= 1;
-	}
-
-	/**
-	 * Checks if the user is the last user
-	 */
-	public function isLastUser(): bool
-	{
-		return $this->kirby()->users()->count() === 1;
 	}
 
 	/**
@@ -412,7 +422,7 @@ class User extends ModelWithContent
 	/**
 	 * Logs the user in without checking the password
 	 *
-	 * @param Session|array|null $session Session options or session object to set the user in
+	 * @param $session Session options or session object to set the user in
 	 */
 	#[BlockCollectionAccess]
 	public function loginPasswordless(
@@ -450,7 +460,7 @@ class User extends ModelWithContent
 	/**
 	 * Logs the user out
 	 *
-	 * @param Session|array|null $session Session options or session object to unset the user in
+	 * @param $session Session options or session object to unset the user in
 	 */
 	#[BlockCollectionAccess]
 	public function logout(Session|array|null $session = null): void
@@ -710,6 +720,33 @@ class User extends ModelWithContent
 	}
 
 	/**
+	 * Returns the path to the file containing
+	 * all user secrets, including the password
+	 * @since 4.0.0
+	 */
+	protected function secretsFile(): string
+	{
+		return $this->root() . '/.htpasswd';
+	}
+
+	/**
+	 * Converts session options into a session object
+	 *
+	 * @param $session Session options or session object to unset the user in
+	 */
+	protected function sessionFromOptions(Session|array|null $session): Session
+	{
+		// use passed session options or session object if set
+		$session ??= ['detect' => true];
+
+		if ($session instanceof Session === false) {
+			$session = $this->kirby()->session($session);
+		}
+
+		return $session;
+	}
+
+	/**
 	 * Sets the Blueprint object
 	 *
 	 * @return $this
@@ -724,23 +761,6 @@ class User extends ModelWithContent
 		}
 
 		return $this;
-	}
-
-	/**
-	 * Converts session options into a session object
-	 *
-	 * @param Session|array $session Session options or session object to unset the user in
-	 */
-	protected function sessionFromOptions(Session|array|null $session): Session
-	{
-		// use passed session options or session object if set
-		$session ??= ['detect' => true];
-
-		if ($session instanceof Session === false) {
-			$session = $this->kirby()->session($session);
-		}
-
-		return $session;
 	}
 
 	/**
@@ -772,8 +792,8 @@ class User extends ModelWithContent
 	/**
 	 * String template builder
 	 *
-	 * @param string|null $fallback Fallback for tokens in the template that cannot be replaced
-	 *                              (`null` to keep the original token)
+	 * @param $fallback Fallback for tokens in the template that cannot be replaced
+	 *                 (`null` to keep the original token)
 	 */
 	public function toString(
 		string|null $template = null,
@@ -842,15 +862,5 @@ class User extends ModelWithContent
 		}
 
 		return true;
-	}
-
-	/**
-	 * Returns the path to the file containing
-	 * all user secrets, including the password
-	 * @since 4.0.0
-	 */
-	protected function secretsFile(): string
-	{
-		return $this->root() . '/.htpasswd';
 	}
 }

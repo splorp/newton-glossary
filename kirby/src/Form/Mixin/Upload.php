@@ -4,12 +4,14 @@ namespace Kirby\Form\Mixin;
 
 use Closure;
 use Kirby\Api\Api;
+use Kirby\Blueprint\FileBlueprint;
 use Kirby\Cms\File;
 use Kirby\Cms\Page;
 use Kirby\Cms\Site;
 use Kirby\Cms\User;
 use Kirby\Exception\Exception;
 use Kirby\Exception\InvalidArgumentException;
+use Kirby\Exception\PermissionException;
 use Kirby\Reflection\Attributes\Prop;
 
 /**
@@ -21,10 +23,43 @@ use Kirby\Reflection\Attributes\Prop;
 trait Upload
 {
 	/**
-	 * Sets the upload options for linked files
+	 * Sets the upload options for linked files: a blueprint name or
+	 * `blueprint` and `parent` (`template` is an alias for `blueprint`)
 	 */
 	#[Prop(computed: true)]
 	protected mixed $uploads = null;
+
+	/**
+	 * Accepts files with the upload blueprint,
+	 * if the uploads go to the field's own model
+	 * (only used if the field implements `ProvidesAcceptedFileBlueprints`)
+	 *
+	 * @return list<string>
+	 * @since 6.0.0
+	 */
+	public function acceptedFileBlueprints(): array
+	{
+		try {
+			$uploads = $this->uploads();
+
+			if ($uploads === false) {
+				return [];
+			}
+
+			$parent = $this->uploadParent($uploads['parent'] ?? null);
+		} catch (InvalidArgumentException) {
+			// nothing can be uploaded to an unresolvable parent
+			return [];
+		}
+
+		$model = $this->model();
+
+		if ($parent::class !== $model::class || $parent->is($model) === false) {
+			return [];
+		}
+
+		return [$uploads['blueprint'] ?? 'default'];
+	}
 
 	/**
 	 * Uploads and creates files via the API upload handler
@@ -62,13 +97,28 @@ trait Upload
 
 				return $map($file, $parent);
 			},
-			template: $params['template'] ?? null
+			template: $params['blueprint'] ?? null,
+			// authorize every request before any (chunk) data
+			// is persisted to the temporary uploads directory
+			preflight: function (string $filename, string|null $template) use ($parent) {
+				$file = new File([
+					'parent'   => $parent,
+					'filename' => $filename,
+					'template' => $template
+				]);
+
+				if ($file->guards()->isAvailable('create') !== true) {
+					throw new PermissionException(
+						message: 'The file cannot be created'
+					);
+				}
+			}
 		);
 	}
 
 	protected function uploadParent(
 		string|null $parentQuery = null
-	): Site|Page|User|null {
+	): Site|Page|User {
 		$parent = $this->model();
 
 		if ($parentQuery) {
@@ -79,9 +129,26 @@ trait Upload
 			$parent = $parent->parent();
 		}
 
-		return $parent;
+		// query results that cannot hold files are no valid parent
+		if (
+			$parent instanceof Site ||
+			$parent instanceof Page ||
+			$parent instanceof User
+		) {
+			return $parent;
+		}
+
+		throw new InvalidArgumentException(
+			message: '"' . $parentQuery . '" could not be resolved as a valid parent for the upload'
+		);
 	}
 
+	/**
+	 * Returns the normalized upload options
+	 * or `false` if uploads are disabled
+	 *
+	 * @return array<string, mixed>|false
+	 */
 	public function uploads(): array|false
 	{
 		$uploads = $this->uploads;
@@ -91,16 +158,19 @@ trait Upload
 		}
 
 		$uploads = match (true) {
-			is_string($uploads) => ['template' => $uploads],
+			is_string($uploads) => ['blueprint' => $uploads],
 			is_array($uploads)  => $uploads,
 			default             => []
 		};
 
-		// add defaults
+		// `template` is an alias for `blueprint`
+		$uploads['blueprint'] ??= $uploads['template'] ?? null;
+		unset($uploads['template']);
+
 		$uploads = [
-			'accept'   => '*',
-			'parent'   => null,
-			'template' => null,
+			'accept'    => '*',
+			'blueprint' => null,
+			'parent'    => null,
 			...$uploads
 		];
 
@@ -108,23 +178,14 @@ trait Upload
 			$uploads['preview'] = $this->image();
 		}
 
-		if ($template = $uploads['template']) {
-			// get parent object for upload target
-			$parent = $this->uploadParent($uploads['parent']);
+		$blueprint = $uploads['blueprint'];
 
-			if ($parent === null) {
-				throw new InvalidArgumentException(
-					message: '"' . $uploads['parent'] . '" could not be resolved as a valid parent for the upload'
-				);
-			}
-
-			$file = new File([
-				'filename' => 'tmp',
-				'parent'   => $parent,
-				'template' => $template
-			]);
-
-			$uploads['accept'] = $file->blueprint()->acceptAttribute();
+		if ($blueprint !== null && $blueprint !== '') {
+			$uploads['accept'] = FileBlueprint::factory(
+				$this->uploadParent($uploads['parent']),
+				'files/' . $blueprint,
+				'files/default'
+			)?->acceptAttribute();
 		}
 
 		return array_filter($uploads);

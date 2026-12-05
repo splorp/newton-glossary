@@ -38,17 +38,9 @@ class Content
 	protected ModelWithContent|null $parent;
 
 	/**
-	 * Magic getter for content fields
-	 */
-	public function __call(string $name, array $arguments = []): Field
-	{
-		return $this->get($name);
-	}
-
-	/**
 	 * Creates a new Content object
 	 *
-	 * @param bool $normalize Set to `false` if the input field keys are already lowercase
+	 * @param $normalize Set to `false` if the input field keys are already lowercase
 	 */
 	public function __construct(
 		array $data = [],
@@ -61,6 +53,14 @@ class Content
 
 		$this->data   = $data;
 		$this->parent = $parent;
+	}
+
+	/**
+	 * Magic getter for content fields
+	 */
+	public function __call(string $name, array $arguments = []): Field
+	{
+		return $this->get($name);
 	}
 
 	/**
@@ -110,6 +110,12 @@ class Content
 
 		// go through all fields of new template
 		foreach ($newFields as $newField) {
+			// fields without a value (e.g. info fields or
+			// converted sections) don't own any content
+			if ($newField->hasValue() === false) {
+				continue;
+			}
+
 			$name     = $newField->name();
 			$oldField = $oldFields->get($name);
 

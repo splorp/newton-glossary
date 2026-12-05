@@ -15,11 +15,19 @@ use Symfony\Component\Yaml\Yaml as Symfony;
 class YamlSymfony
 {
 	/**
+	 * Parses an encoded YAML string and returns a multi-dimensional array
+	 */
+	public static function decode($string): array
+	{
+		return A::wrap(Symfony::parse($string));
+	}
+
+	/**
 	 * Converts an array to an encoded YAML string
 	 */
 	public static function encode($data): string
 	{
-		$kirby  = App::instance(lazy: true);
+		$kirby = App::instance(lazy: true);
 
 		return Symfony::dump(
 			$data,
@@ -27,15 +35,5 @@ class YamlSymfony
 			$kirby?->option('yaml.params.indent') ?? 2,
 			Symfony::DUMP_MULTI_LINE_LITERAL_BLOCK | Symfony::DUMP_EMPTY_ARRAY_AS_SEQUENCE
 		);
-	}
-
-	/**
-	 * Parses an encoded YAML string and returns a multi-dimensional array
-	 */
-	public static function decode($string): array
-	{
-		$result = Symfony::parse($string);
-		$result = A::wrap($result);
-		return $result;
 	}
 }

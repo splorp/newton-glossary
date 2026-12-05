@@ -7,6 +7,7 @@ use Kirby\Cms\App;
 use Kirby\Cms\ModelWithContent;
 use Kirby\Cms\User;
 use Kirby\Data\Data;
+use Kirby\Exception\Exception as KirbyException;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\NotFoundException;
 use Kirby\Filesystem\F;
@@ -23,6 +24,11 @@ use Kirby\Toolkit\I18n;
  */
 class Blueprint
 {
+	/**
+	 * Cache of the raw props of all found blueprints, keyed by name
+	 *
+	 * @var array<string, array>
+	 */
 	public static array $loaded = [];
 
 	/**
@@ -36,30 +42,10 @@ class Blueprint
 	public static array $normalized = [];
 
 	protected AcceptRules|null $acceptRules = null;
-
 	protected FieldsRegistry $fields;
 	protected ModelWithContent $model;
 	protected array $props;
 	protected Tabs|null $tabs = null;
-
-	/**
-	 * Magic getter/caller for any blueprint prop
-	 */
-	public function __call(string $key, array|null $arguments = null): mixed
-	{
-		return $this->props[$key] ?? null;
-	}
-
-	/**
-	 * Resets all caches that are bound to a single model
-	 *
-	 * @since 6.0.0
-	 */
-	public function __clone()
-	{
-		$this->acceptRules = null;
-		$this->tabs        = null;
-	}
 
 	/**
 	 * Creates a new blueprint object with the given props
@@ -95,6 +81,25 @@ class Blueprint
 	}
 
 	/**
+	 * Magic getter/caller for any blueprint prop
+	 */
+	public function __call(string $key, array|null $arguments = null): mixed
+	{
+		return $this->props[$key] ?? null;
+	}
+
+	/**
+	 * Resets all caches that are bound to a single model
+	 *
+	 * @since 6.0.0
+	 */
+	public function __clone()
+	{
+		$this->acceptRules = null;
+		$this->tabs        = null;
+	}
+
+	/**
 	 * Improved `var_dump` output
 	 *
 	 * @codeCoverageIgnore
@@ -106,21 +111,24 @@ class Blueprint
 
 	/**
 	 * Gathers what file templates are allowed in
-	 * a model based on the blueprint
+	 * this model based on the blueprint
+	 * @deprecated 6.0.0 Use `self::acceptRules()->fileBlueprints()` instead
+	 *
+	 * @return list<string>
+	 */
+	public function acceptedFileTemplates(string|null $inField = null): array
+	{
+		return $this->acceptRules()->fileBlueprints($inField);
+	}
+
+	/**
+	 * Collects which blueprints the model's files and
+	 * the pages created through its fields may use
 	 * @since 6.0.0
 	 */
 	public function acceptRules(): AcceptRules
 	{
 		return $this->acceptRules ??= new AcceptRules($this);
-	}
-
-	/**
-	 * Gathers what file templates are allowed in
-	 * this model based on the blueprint
-	 */
-	public function acceptedFileTemplates(string|null $inField = null): array
-	{
-		return $this->acceptRules()->fileTemplates($inField);
 	}
 
 	/**
@@ -152,7 +160,9 @@ class Blueprint
 					$mixin = static::find($extend);
 					$mixin = static::extend($mixin);
 					$props = A::merge($mixin, $props, A::MERGE_REPLACE);
-				} catch (Exception) {
+				} catch (Exception $e) {
+					static::throwUnlessMissing($e);
+
 					// keep the props unextended if the snippet wasn't found
 				}
 			}
@@ -185,7 +195,8 @@ class Blueprint
 			try {
 				$props = static::load($name);
 				$key   = $shared;
-			} catch (Exception) {
+			} catch (Exception $e) {
+				static::throwUnlessMissing($e);
 				$props = $fallback !== null ? static::load($fallback) : null;
 			}
 
@@ -233,7 +244,7 @@ class Blueprint
 	 * Normalize field props for a single field.
 	 * Facade for `Normalizer::normalizeFieldProps()`
 	 *
-	 * @throws InvalidArgumentException If the filed name is missing or the field type is invalid
+	 * @throws InvalidArgumentException If the field name is missing or the field type is invalid
 	 */
 	public static function fieldProps(array|string $props): array
 	{
@@ -242,6 +253,8 @@ class Blueprint
 
 	/**
 	 * Returns all field definitions
+	 *
+	 * @return array<string|int, array>
 	 */
 	public function fields(): array
 	{
@@ -264,9 +277,20 @@ class Blueprint
 	 * Find a blueprint by name
 	 *
 	 * @throws NotFoundException If the blueprint cannot be found
+	 * @throws KirbyException If the blueprint file cannot be read
 	 */
 	public static function find(string $name): array
 	{
+		// the name can contain user input (e.g. the file template),
+		// so it must not leave the folder of the blueprint type,
+		// e.g. `files/../pages/default`
+		if (str_contains(str_replace('\\', '/', $name), '../') === true) {
+			throw new NotFoundException(
+				key: 'blueprint.notFound',
+				data: ['name' => $name]
+			);
+		}
+
 		if (isset(static::$loaded[$name]) === true) {
 			return static::$loaded[$name];
 		}
@@ -290,7 +314,14 @@ class Blueprint
 
 		// now ensure that we always return the data array
 		if (is_string($file) === true && F::exists($file) === true) {
-			return static::$loaded[$name] = Data::read($file);
+			try {
+				return static::$loaded[$name] = Data::read($file);
+			} catch (Exception $e) {
+				throw new KirbyException(
+					message: 'The blueprint "' . $name . '" could not be loaded: ' . $e->getMessage(),
+					previous: $e
+				);
+			}
 		}
 
 		if (is_array($file) === true) {
@@ -395,10 +426,10 @@ class Blueprint
 			is_array($rules) === true &&
 			A::isAssociative($rules) === true
 		) {
-			$roleId = $user->role()->id();
+			$role = $user->role()->id();
 
-			if (isset($rules[$roleId]) === true) {
-				return $rules[$roleId];
+			if (isset($rules[$role]) === true) {
+				return $rules[$role];
 			}
 
 			if (isset($rules['*']) === true) {
@@ -445,6 +476,24 @@ class Blueprint
 			tabs: $this->props['tabs'] ?? [],
 			model: $this->model
 		);
+	}
+
+	/**
+	 * Throws the exception in debug mode, unless
+	 * it only says that a blueprint is missing
+	 * @internal
+	 * @since 6.0.1
+	 *
+	 * @throws Exception If an existing blueprint cannot be loaded
+	 */
+	public static function throwUnlessMissing(Exception $e): void
+	{
+		if (
+			$e instanceof NotFoundException === false &&
+			App::instance()->option('debug') === true
+		) {
+			throw $e;
+		}
 	}
 
 	/**

@@ -17,10 +17,21 @@ class Slots implements Countable
 {
 	/**
 	 * Creates a new slots collection
+	 *
+	 * @param array<string, Slot> $slots
 	 */
 	public function __construct(
 		protected array $slots
 	) {
+	}
+
+	/**
+	 * Magic getter method for slots;
+	 * e.g. `$slots->heading()`
+	 */
+	public function __call(string $name, array $args): Slot|null
+	{
+		return $this->__get($name);
 	}
 
 	/**
@@ -33,12 +44,12 @@ class Slots implements Countable
 	}
 
 	/**
-	 * Magic getter method for slots;
-	 * e.g. `$slots->heading()`
+	 * Checks if a slot has been defined;
+	 * e.g. `isset($slots->heading)`
 	 */
-	public function __call(string $name, array $args): Slot|null
+	public function __isset(string $name): bool
 	{
-		return $this->__get($name);
+		return isset($this->slots[$name]);
 	}
 
 	/**

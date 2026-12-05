@@ -5,6 +5,7 @@ namespace Kirby\Form\Field;
 use Kirby\Api\Api;
 use Kirby\Cms\File;
 use Kirby\Cms\ModelWithContent;
+use Kirby\Form\Interface\ProvidesAcceptedFileBlueprints;
 use Kirby\Form\Mixin;
 use Kirby\Panel\Controller\Dialog\FilePickerDialogController;
 use Kirby\Panel\Ui\Item\FileItem;
@@ -19,7 +20,7 @@ use Kirby\Reflection\Attributes\Prop;
  *
  * @extends ModelPickerField<File>
  */
-class FilePickerField extends ModelPickerField
+class FilePickerField extends ModelPickerField implements ProvidesAcceptedFileBlueprints
 {
 	use Mixin\Upload;
 
@@ -41,9 +42,7 @@ class FilePickerField extends ModelPickerField
 				'method'  => 'POST',
 				'action'  => function () use ($field) {
 					// @codeCoverageIgnoreStart
-					/**
-					 * @var Api
-					 */
+					/** @var Api $api */
 					$api = $this;
 
 					// move_uploaded_file() not working with unit test
@@ -68,27 +67,44 @@ class FilePickerField extends ModelPickerField
 				'info'      => $this->info(),
 				'max'       => $this->max(),
 				'multiple'  => $this->multiple(),
-				'query'     => $this->query(),
+				'query'     => $this->pickerQuery(),
 				'text'      => $this->text(),
 				...$this->picker()
 			])
 		];
 	}
 
-	public function parentModel(): ModelWithContent
-	{
-		$parent = $this->parent;
-
-		if (is_string($parent) === true) {
-			$model = $this->model()->query($parent, ModelWithContent::class);
-		}
-
-		return $model ?? $this->model();
-	}
-
 	public function parent(): string
 	{
 		return $this->parentModel()->apiUrl(true);
+	}
+
+	public function parentModel(): ModelWithContent
+	{
+		if (is_string($this->parent) === false) {
+			return $this->model();
+		}
+
+		return $this->model()->query($this->parent, ModelWithContent::class) ?? $this->model();
+	}
+
+	/**
+	 * Returns the query for the picker dialog. Without a custom
+	 * query, it uses the parent query if that resolves to
+	 * another model, so the picker lists the parent's files.
+	 * @since 6.0.1
+	 */
+	protected function pickerQuery(): string|null
+	{
+		if ($this->query !== null) {
+			return $this->query;
+		}
+
+		if ($this->parentModel() !== $this->model()) {
+			return $this->parent;
+		}
+
+		return null;
 	}
 
 	public function query(): string|null
@@ -97,7 +113,7 @@ class FilePickerField extends ModelPickerField
 	}
 
 	/**
-	 * @param File $model
+	 * @param File|null $model
 	 */
 	public function store(ModelWithContent|null $model = null): string
 	{

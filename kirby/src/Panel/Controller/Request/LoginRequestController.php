@@ -6,7 +6,6 @@ use Kirby\Auth\Auth;
 use Kirby\Auth\State;
 use Kirby\Cms\User;
 use Kirby\Exception\Exception;
-use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\NotFoundException;
 use Kirby\Panel\Controller\RequestController;
 use Kirby\Panel\Panel;
@@ -51,13 +50,6 @@ class LoginRequestController extends RequestController
 	{
 		$auth = $this->kirby->auth();
 
-		// CSRF check
-		if ($auth->type() === 'session' && $auth->csrf() === false) {
-			throw new InvalidArgumentException(
-				message: 'Invalid CSRF token'
-			);
-		}
-
 		match ($this->type) {
 			'method'    => $this->authenticate($auth),
 			'challenge' => $this->verify($auth),
@@ -86,10 +78,7 @@ class LoginRequestController extends RequestController
 			);
 		}
 
-		$auth->challenges()->switch(
-			$this->kirby->session(),
-			$this->name
-		);
+		$auth->switchChallenge($this->name);
 
 		Panel::go('login/challenge/' . $this->name);
 	}

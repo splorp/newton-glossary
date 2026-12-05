@@ -32,7 +32,7 @@ class Collection extends Iterator implements Stringable
 	 * Whether the collection keys should be
 	 * treated as case-sensitive
 	 *
-	 * @todo 6.0 Check if case-sensitive can become the
+	 * @todo 7.0 Check if case-sensitive can become the
 	 * default mode, see https://github.com/getkirby/kirby/pull/5635
 	 */
 	protected bool $caseSensitive = false;
@@ -46,8 +46,8 @@ class Collection extends Iterator implements Stringable
 	 * Constructor
 	 *
 	 * @param array<string, TValue> $data
-	 * @param bool $caseSensitive Whether the collection keys should be
-	 *                            treated as case-sensitive
+	 * @param $caseSensitive Whether the collection keys should be
+	 *                      treated as case-sensitive
 	 */
 	public function __construct(
 		array $data = [],
@@ -307,20 +307,6 @@ class Collection extends Iterator implements Stringable
 		return $this->filter(...$args);
 	}
 
-	protected function filterMatchesAny(
-		callable $validator,
-		array $values,
-		$test
-	): bool {
-		foreach ($values as $value) {
-			if ($validator($value, $test) !== false) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
 	protected function filterMatchesAll(
 		callable $validator,
 		array $values,
@@ -333,6 +319,20 @@ class Collection extends Iterator implements Stringable
 		}
 
 		return true;
+	}
+
+	protected function filterMatchesAny(
+		callable $validator,
+		array $values,
+		$test
+	): bool {
+		foreach ($values as $value) {
+			if ($validator($value, $test) !== false) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	protected function filterMatchesNone(
@@ -717,16 +717,6 @@ class Collection extends Iterator implements Stringable
 	}
 
 	/**
-	 * Returns the nth element from the collection
-	 *
-	 * @return TValue|null
-	 */
-	public function nth(int $n)
-	{
-		return array_values($this->data)[$n] ?? null;
-	}
-
-	/**
 	 * Returns a Collection without the given element(s)
 	 *
 	 * @param ...$keys any number of keys, passed as individual arguments
@@ -736,10 +726,22 @@ class Collection extends Iterator implements Stringable
 		$collection = clone $this;
 
 		foreach ($keys as $key) {
-			unset($collection->{$key});
+			// `unset($collection->{$key})` would remove a property
+			// instead of the element for keys like `data`
+			$collection->remove($key);
 		}
 
 		return $collection;
+	}
+
+	/**
+	 * Returns the nth element from the collection
+	 *
+	 * @return TValue|null
+	 */
+	public function nth(int $n)
+	{
+		return array_values($this->data)[$n] ?? null;
 	}
 
 	/**
@@ -974,31 +976,6 @@ class Collection extends Iterator implements Stringable
 	}
 
 	/**
-	 * Get sort arguments from a string
-	 */
-	public static function sortArgs(string $sort): array
-	{
-		// if there are commas in the sortBy argument, removes it
-		if (Str::contains($sort, ',') === true) {
-			$sort = Str::replace($sort, ',', '');
-		}
-
-		$args = Str::split($sort, ' ');
-
-		// fill in PHP constants
-		array_walk($args, function (string &$value) {
-			if (
-				Str::startsWith($value, 'SORT_') === true &&
-				defined($value) === true
-			) {
-				$value = constant($value);
-			}
-		});
-
-		return $args;
-	}
-
-	/**
 	 * Sorts the elements by any number of fields
 	 *
 	 * ```php
@@ -1131,6 +1108,31 @@ class Collection extends Iterator implements Stringable
 	}
 
 	/**
+	 * Get sort arguments from a string
+	 */
+	public static function sortArgs(string $sort): array
+	{
+		// if there are commas in the sortBy argument, removes it
+		if (Str::contains($sort, ',') === true) {
+			$sort = Str::replace($sort, ',', '');
+		}
+
+		$args = Str::split($sort, ' ');
+
+		// fill in PHP constants
+		array_walk($args, function (string &$value) {
+			if (
+				Str::startsWith($value, 'SORT_') === true &&
+				defined($value) === true
+			) {
+				$value = constant($value);
+			}
+		});
+
+		return $args;
+	}
+
+	/**
 	 * @see self::sort()
 	 *
 	 * @param string|callable $field Field name or value callback to sort by
@@ -1194,7 +1196,7 @@ class Collection extends Iterator implements Stringable
 	 * This Closure will execute if the first parameter evaluates as false
 	 *
 	 * @since 3.3.0
-	 * @param mixed $condition a truthy or falsy value
+	 * @param $condition a truthy or falsy value
 	 */
 	public function when(
 		$condition,

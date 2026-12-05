@@ -2,6 +2,7 @@
 
 namespace Kirby\Cms;
 
+use Closure;
 use Exception;
 use Kirby\Data\Json;
 use Kirby\Data\Yaml;
@@ -26,6 +27,8 @@ class Blocks extends Items
 
 	/**
 	 * All registered blocks methods
+	 *
+	 * @var array<string, Closure>
 	 */
 	public static array $methods = [];
 
@@ -46,25 +49,6 @@ class Blocks extends Items
 	public function excerpt(mixed ...$args): string
 	{
 		return Str::excerpt($this->toHtml(), ...$args);
-	}
-
-	/**
-	 * Wrapper around the factory to
-	 * catch blocks from layouts
-	 */
-	public static function factory(
-		array|null $items = null,
-		array $params = []
-	): static {
-		$items = static::extractFromLayouts($items);
-
-		// @deprecated old editor format
-		// @todo block.converter remove eventually
-		// @codeCoverageIgnoreStart
-		$items = BlockConverter::editorBlocks($items);
-		// @codeCoverageIgnoreEnd
-
-		return parent::factory($items, $params);
 	}
 
 	/**
@@ -97,6 +81,25 @@ class Blocks extends Items
 		}
 
 		return $blocks;
+	}
+
+	/**
+	 * Wrapper around the factory to
+	 * catch blocks from layouts
+	 */
+	public static function factory(
+		array|null $items = null,
+		array $params = []
+	): static {
+		$items = static::extractFromLayouts($items ?? []);
+
+		// @deprecated old editor format
+		// @todo block.converter remove eventually
+		// @codeCoverageIgnoreStart
+		$items = BlockConverter::editorBlocks($items);
+		// @codeCoverageIgnoreEnd
+
+		return parent::factory($items, $params);
 	}
 
 	/**

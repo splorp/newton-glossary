@@ -12,6 +12,8 @@ use Kirby\Data\Data;
 use Kirby\Data\Json;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Form\Form;
+use Kirby\Panel\Controller\Dialog\FieldDialogController;
+use Kirby\Panel\Controller\Drawer\FieldDrawerController;
 use Kirby\Reflection\Attributes\Prop;
 use Kirby\Toolkit\BlockCollectionAccess;
 use Kirby\Toolkit\Str;
@@ -26,7 +28,7 @@ use Throwable;
 class LayoutField extends BlocksField
 {
 	/**
-	 * Define available layouts. Each layout is list of column widths. (e.g. 1/2, 1/2 or 1/4, 3/4)
+	 * Define available layouts. Each layout is a list of column widths. (e.g. 1/2, 1/2 or 1/4, 3/4)
 	 */
 	#[Prop(computed: true)]
 	protected array|null $layouts = ['1/1'];
@@ -47,6 +49,21 @@ class LayoutField extends BlocksField
 	 * Cache for the settings Fieldset instance
 	 */
 	protected Fieldset|null $settingsFieldset;
+
+	/**
+	 * Collects the accepted file blueprints of all
+	 * fieldsets and of the layout settings
+	 *
+	 * @return list<string>
+	 * @since 6.0.0
+	 */
+	public function acceptedFileBlueprints(): array
+	{
+		return [
+			...parent::acceptedFileBlueprints(),
+			...$this->attrsForm()->fields()->acceptedFileBlueprints()
+		];
+	}
 
 	public function api(): array
 	{
@@ -94,7 +111,7 @@ class LayoutField extends BlocksField
 			'action'  => function (
 				string $fieldName,
 				string|null $path = null
-			) use ($field): array {
+			) use ($field) {
 				/**
 				 * @var Api $api
 				 */
@@ -118,6 +135,17 @@ class LayoutField extends BlocksField
 		return $routes;
 	}
 
+	public function attrsForm(): Form
+	{
+		return new Form(
+			fields: $this->settings()?->fields() ?? [],
+			model:  $this->model()
+		);
+	}
+
+	/**
+	 * @return array|null
+	 */
 	public function default(): mixed
 	{
 		$default = parent::default();
@@ -127,12 +155,10 @@ class LayoutField extends BlocksField
 			array_walk($default, function (&$layout) {
 				$layout['id'] ??= Str::uuid();
 
-				// set columns id within layout
 				if (isset($layout['columns']) === true) {
 					array_walk($layout['columns'], function (&$column) {
 						$column['id'] ??= Str::uuid();
 
-						// set blocks id within column
 						if (isset($column['blocks']) === true) {
 							array_walk($column['blocks'], function (&$block) {
 								$block['id'] ??= Str::uuid();
@@ -146,6 +172,48 @@ class LayoutField extends BlocksField
 		return $default;
 	}
 
+	/**
+	 * Adds the dialogs of the fields in the layout settings
+	 */
+	public function dialogs(): array
+	{
+		return [
+			...parent::dialogs(),
+			[
+				'pattern' => 'fields/(:any)/(:all?)',
+				'method'  => 'ALL',
+				'action'  => fn (
+					string $fieldName,
+					string|null $path = null
+				) => new FieldDialogController(
+					$this->attrsForm()->field($fieldName),
+					$path
+				)
+			]
+		];
+	}
+
+	/**
+	 * Adds the drawers of the fields in the layout settings
+	 */
+	public function drawers(): array
+	{
+		return [
+			...parent::drawers(),
+			[
+				'pattern' => 'fields/(:any)/(:all?)',
+				'method'  => 'ALL',
+				'action'  => fn (
+					string $fieldName,
+					string|null $path = null
+				) => new FieldDrawerController(
+					$this->attrsForm()->field($fieldName),
+					$path
+				)
+			]
+		];
+	}
+
 	#[BlockCollectionAccess]
 	public function fill(mixed $value): static
 	{
@@ -153,12 +221,13 @@ class LayoutField extends BlocksField
 			$value = $value->toArray();
 		}
 
-		$attrs   = $this->attrsForm();
-		$value   = Data::decode($value, type: 'json', fail: false);
-		$layouts = Layouts::factory($value, ['parent' => $this->model()])->toArray();
+		$attrs    = $this->attrsForm();
+		$settings = $this->settings();
+		$value    = Data::decode($value, type: 'json', fail: false);
+		$layouts  = Layouts::factory($value, ['parent' => $this->model()])->toArray();
 
 		foreach ($layouts as $layoutIndex => $layout) {
-			if ($this->settings() !== null) {
+			if ($settings !== null) {
 				$layouts[$layoutIndex]['attrs'] = $attrs->reset()->fill($layout['attrs'])->toFormValues();
 			}
 
@@ -172,14 +241,11 @@ class LayoutField extends BlocksField
 		return $this;
 	}
 
-	public function attrsForm(): Form
-	{
-		return new Form(
-			fields: $this->settings()?->fields() ?? [],
-			model:  $this->model()
-		);
-	}
-
+	/**
+	 * Returns the available layouts, each as a list of column widths
+	 *
+	 * @return array<list<string>>
+	 */
 	public function layouts(): array
 	{
 		return array_map(Str::split(...), $this->layouts);
@@ -191,7 +257,7 @@ class LayoutField extends BlocksField
 	public function layoutsToValues(array $layouts): array
 	{
 		foreach ($layouts as &$layout) {
-			$layout['id'] 	   ??= Str::uuid();
+			$layout['id']      ??= Str::uuid();
 			$layout['columns'] ??= [];
 
 			array_walk($layout['columns'], function (&$column) {
@@ -236,10 +302,12 @@ class LayoutField extends BlocksField
 						unset($column['blocks'][$index]);
 					}
 				});
+
+				$column['blocks'] = array_values($column['blocks']);
 			});
 		}
 
-		return $layouts;
+		return array_values($layouts);
 	}
 
 	public function props(): array
@@ -278,6 +346,9 @@ class LayoutField extends BlocksField
 		return $this->settingsFieldset = Fieldset::factory($settings);
 	}
 
+	/**
+	 * @return string
+	 */
 	public function toStoredValue(): mixed
 	{
 		$value = $this->toFormValue();
@@ -290,8 +361,10 @@ class LayoutField extends BlocksField
 			return '';
 		}
 
+		$settings = $this->settings();
+
 		foreach ($value as $layoutIndex => $layout) {
-			if ($this->settings() !== null) {
+			if ($settings !== null) {
 				$value[$layoutIndex]['attrs'] = $attrs->reset()->fill($layout['attrs'])->toStoredValues();
 			}
 
@@ -320,9 +393,9 @@ class LayoutField extends BlocksField
 					foreach ($form->fields() as $field) {
 						$errors = $field->errors();
 
-						if (count($errors) > 0) {
+						if ($errors !== []) {
 							throw new InvalidArgumentException(
-								key:'layout.validation.settings',
+								key: 'layout.validation.settings',
 								data: ['index' => $layoutIndex]
 							);
 						}
@@ -346,14 +419,12 @@ class LayoutField extends BlocksField
 								}
 							}
 
-							// overwrite the content with the serialized form
 							$form = $blockForms[$blockType]->reset()->fill($block['content']);
 
 							foreach ($form->fields() as $field) {
 								$errors = $field->errors();
 
-								// rough first validation
-								if (count($errors) > 0) {
+								if ($errors !== []) {
 									throw new InvalidArgumentException(
 										key: 'layout.validation.block',
 										data: [

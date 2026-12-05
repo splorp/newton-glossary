@@ -15,6 +15,8 @@ use Kirby\Panel\Ui\Item\FileItem;
  * @since     6.0.0
  *
  * @unstable
+ *
+ * @extends ModelPickerDialogController<File>
  */
 class FilePickerDialogController extends ModelPickerDialogController
 {
@@ -76,9 +78,17 @@ class FilePickerDialogController extends ModelPickerDialogController
 	 */
 	public function item(ModelWithContent $model): array
 	{
+		$parent = $model->parent();
+
+		// only compare parent and model if they are of the same type
+		// (e.g. `User::is()` only accepts users)
+		$isRelative =
+			$this->model instanceof $parent &&
+			$parent->is($this->model) === true;
+
 		return (new FileItem(
 			file: $model,
-			dragTextIsAbsolute: $model->parent()->is($this->model),
+			dragTextIsAbsolute: $isRelative === false,
 			image: $this->image,
 			info: $this->info,
 			layout: $this->layout,
@@ -93,9 +103,9 @@ class FilePickerDialogController extends ModelPickerDialogController
 		}
 
 		if ($this->model instanceof File) {
-			return 'file.siblings';
+			return 'file.siblings.sorted';
 		}
 
-		return $this->model::CLASS_ALIAS . '.files';
+		return $this->model::CLASS_ALIAS . '.files.sorted';
 	}
 }

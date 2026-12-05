@@ -31,6 +31,7 @@ use Kirby\Toolkit\Str;
 use Kirby\Toolkit\V;
 use Kirby\Toolkit\Xml;
 use Kirby\Uuid\Permalink;
+use Kirby\Uuid\Uuid;
 use Throwable;
 
 /**
@@ -72,19 +73,47 @@ trait FieldMethods
 	}
 
 	/**
+	 * Aliases
+	 */
+
+	/**
+	 * @see self::toBool()
+	 */
+	public function bool(bool $default = false): bool
+	{
+		return $this->toBool($default);
+	}
+
+	/**
 	 * Applies the callback function to the field
+	 *
+	 * ```php
+	 * echo $page->title()->callback(function ($field) {
+	 *   $field->value = 'Title: ' . $field->value;
+	 *   return $field;
+	 * });
+	 * ```
+	 *
 	 * @since 3.4.0
 	 */
 	public function callback(Closure $callback): mixed
 	{
-		return $callback($this);
+		return $callback(clone $this);
+	}
+
+	/**
+	 * @see self::escape()
+	 */
+	public function esc(string $context = 'html'): static
+	{
+		return $this->escape($context);
 	}
 
 	/**
 	 * Escapes the field value to be safely used in HTML
 	 * templates without the risk of XSS attacks
 	 *
-	 * @param string $context Location of output (`html`, `attr`, `js`, `css`, `url` or `xml`)
+	 * @param $context Location of output (`html`, `attr`, `js`, `css`, `url` or `xml`)
 	 */
 	public function escape(string $context = 'html'): static
 	{
@@ -106,6 +135,22 @@ trait FieldMethods
 			strip:  $strip,
 			rep:    $rep
 		));
+	}
+
+	/**
+	 * @see self::toFloat()
+	 */
+	public function float(float $default = 0): float
+	{
+		return $this->toFloat($default);
+	}
+
+	/**
+	 * @see self::html()
+	 */
+	public function h(): static
+	{
+		return $this->html();
 	}
 
 	/**
@@ -132,6 +177,14 @@ trait FieldMethods
 		return $this->value(
 			fn ($value) => strip_tags($value ?? '', Html::$inlineList)
 		);
+	}
+
+	/**
+	 * @see self::toInt()
+	 */
+	public function int(int $default = 0): int
+	{
+		return $this->toInt($default);
 	}
 
 	/**
@@ -234,11 +287,37 @@ trait FieldMethods
 	}
 
 	/**
+	 * @see self::kirbytext()
+	 */
+	public function kt(array $options = []): static
+	{
+		return $this->kirbytext($options);
+	}
+
+	/**
+	 * @see self::kirbytextInline()
+	 */
+	public function kti(array $options = []): static
+	{
+		return $this->kirbytextinline($options);
+	}
+
+	/**
 	 * Returns the length of the field content
 	 */
 	public function length(): int
 	{
 		return Str::length($this->value);
+	}
+
+	/**
+	 * @see self::toLink()
+	 */
+	public function link(
+		string|array|null $attr1 = null,
+		array|null $attr2 = null
+	): string {
+		return $this->toLink($attr1, $attr2);
 	}
 
 	/**
@@ -257,6 +336,14 @@ trait FieldMethods
 		return $this->value(
 			fn ($value) => $this->kirby()->markdown($value, $options)
 		);
+	}
+
+	/**
+	 * @see self::markdown()
+	 */
+	public function md(array $options = []): static
+	{
+		return $this->markdown($options);
 	}
 
 	/**
@@ -315,9 +402,11 @@ trait FieldMethods
 							$url = $element->getAttribute($attribute)
 						) {
 							try {
-								$permalink = Permalink::from($url);
+								$model =
+									Permalink::from($url)?->model() ??
+									Uuid::from($url, ['page', 'file', 'site'])?->model();
 
-								if ($url = $permalink?->model()?->url()) {
+								if ($url = $model?->url()) {
 									$element->setAttribute($attribute, $url);
 								}
 							} catch (InvalidArgumentException) {
@@ -354,7 +443,7 @@ trait FieldMethods
 	/**
 	 * It parses any queries found in the field value.
 	 *
-	 * @param string|null $fallback Fallback for tokens in the template that cannot be replaced (`null` to keep the original token)
+	 * @param $fallback Fallback for tokens in the template that cannot be replaced (`null` to keep the original token)
 	 */
 	public function replace(
 		array $data = [],
@@ -386,8 +475,8 @@ trait FieldMethods
 	 * Cuts the string after the given length and
 	 * adds "…" if it is longer
 	 *
-	 * @param int $length The number of characters in the string
-	 * @param string $appendix An optional replacement for the missing rest
+	 * @param $length The number of characters in the string
+	 * @param $appendix An optional replacement for the missing rest
 	 */
 	public function short(
 		int $length,
@@ -412,6 +501,14 @@ trait FieldMethods
 	public function smartypants(): static
 	{
 		return $this->value(fn ($value) => $this->kirby()->smartypants($value));
+	}
+
+	/**
+	 * @see self::smartypants()
+	 */
+	public function sp(): static
+	{
+		return $this->smartypants();
 	}
 
 	/**
@@ -448,7 +545,7 @@ trait FieldMethods
 	/**
 	 * Converts the field value into a proper boolean
 	 *
-	 * @param bool $default Default value if the field is empty
+	 * @param $default Default value if the field is empty
 	 */
 	public function toBool(bool $default = false): bool
 	{
@@ -459,7 +556,7 @@ trait FieldMethods
 	/**
 	 * Parses the field value with the given method
 	 *
-	 * @param string $method [',', 'yaml', 'json']
+	 * @param $method [',', 'yaml', 'json']
 	 */
 	public function toData(string $method = ','): array
 	{
@@ -472,8 +569,8 @@ trait FieldMethods
 	/**
 	 * Converts the field value to a timestamp or a formatted date
 	 *
-	 * @param string|IntlDateFormatter|null $format PHP date formatting string
-	 * @param string|null $fallback Fallback string for `strtotime`
+	 * @param $format PHP date formatting string
+	 * @param $fallback Fallback string for `strtotime`
 	 */
 	public function toDate(
 		string|IntlDateFormatter|null $format = null,
@@ -511,8 +608,9 @@ trait FieldMethods
 	/**
 	 * Converts the value to a case of the given enum
 	 *
-	 * @example
+	 * ```php
 	 * $field->toEnum(MyEnum::class)
+	 * ```
 	 *
 	 * @template T of \BackedEnum
 	 * @param class-string<T> $enum
@@ -558,7 +656,7 @@ trait FieldMethods
 	/**
 	 * Converts the field value into a proper float
 	 *
-	 * @param float $default Default value if the field is empty
+	 * @param $default Default value if the field is empty
 	 */
 	public function toFloat(float $default = 0): float
 	{
@@ -569,7 +667,7 @@ trait FieldMethods
 	/**
 	 * Converts the field value into a proper integer
 	 *
-	 * @param int $default Default value if the field is empty
+	 * @param $default Default value if the field is empty
 	 */
 	public function toInt(int $default = 0): int
 	{
@@ -640,7 +738,7 @@ trait FieldMethods
 	/**
 	 * Returns a pages collection from a yaml list of page ids in the field
 	 *
-	 * @param string $separator Can be any other separator to split the field value by
+	 * @param $separator Can be any other separator to split the field value by
 	 */
 	public function toPages(string $separator = 'yaml'): Pages
 	{
@@ -727,6 +825,14 @@ trait FieldMethods
 	}
 
 	/**
+	 * @see self::isValid()
+	 */
+	public function v(string $validator, ...$arguments): bool
+	{
+		return $this->isValid($validator, ...$arguments);
+	}
+
+	/**
 	 * Avoids typographical widows in strings by replacing
 	 * the last space with `&nbsp;`
 	 */
@@ -745,6 +851,14 @@ trait FieldMethods
 	}
 
 	/**
+	 * @see self::xml()
+	 */
+	public function x(): static
+	{
+		return $this->xml();
+	}
+
+	/**
 	 * Converts the field content to valid XML
 	 */
 	public function xml(): static
@@ -758,107 +872,5 @@ trait FieldMethods
 	public function yaml(): array
 	{
 		return $this->toData('yaml');
-	}
-
-	/**
-	 * Aliases
-	 */
-
-	/**
-	 * @see self::toBool()
-	 */
-	public function bool(bool $default = false): bool
-	{
-		return $this->toBool($default);
-	}
-
-	/**
-	 * @see self::escape()
-	 */
-	public function esc(string $context = 'html'): static
-	{
-		return $this->escape($context);
-	}
-
-	/**
-	 * @see self::toFloat()
-	 */
-	public function float(float $default = 0): float
-	{
-		return $this->toFloat($default);
-	}
-
-	/**
-	 * @see self::html()
-	 */
-	public function h(): static
-	{
-		return $this->html();
-	}
-
-	/**
-	 * @see self::toInt()
-	 */
-	public function int(int $default = 0): int
-	{
-		return $this->toInt($default);
-	}
-
-	/**
-	 * @see self::kirbytext()
-	 */
-	public function kt(array $options = []): static
-	{
-		return $this->kirbytext($options);
-	}
-
-	/**
-	 * @see self::kirbytextInline()
-	 */
-	public function kti(array $options = []): static
-	{
-		return $this->kirbytextinline($options);
-	}
-
-	/**
-	 * @see self::toLink()
-	 */
-	public function link(
-		string|array|null $attr1 = null,
-		array|null $attr2 = null
-	): string {
-		return $this->toLink($attr1, $attr2);
-	}
-
-	/**
-	 * @see self::markdown()
-	 */
-	public function md(array $options = []): static
-	{
-		return $this->markdown($options);
-	}
-
-	/**
-	 * @see self::smartypants()
-	 */
-	public function sp(): static
-	{
-		return $this->smartypants();
-	}
-
-	/**
-	 * @see self::isValid()
-	 */
-	public function v(string $validator, ...$arguments): bool
-	{
-		return $this->isValid($validator, ...$arguments);
-	}
-
-	/**
-	 * @see self::xml()
-	 */
-	public function x(): static
-	{
-		return $this->xml();
 	}
 }

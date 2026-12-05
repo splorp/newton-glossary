@@ -21,6 +21,8 @@ class Snippet extends Tpl
 {
 	/**
 	 * Cache for the snippet files
+	 *
+	 * @var array<string, string>
 	 */
 	public static array $cache = [];
 
@@ -33,16 +35,18 @@ class Snippet extends Tpl
 	public static self|null $current = null;
 
 	/**
-	 * Contains all slots that are opened
-	 * but not yet closed
-	 */
-	protected array $capture = [];
-
-	/**
 	 * An empty dummy slots object used for snippets
 	 * that were loaded without passing slots
 	 */
 	protected static Slots|null $dummySlots = null;
+
+	/**
+	 * Contains all slots that are opened
+	 * but not yet closed
+	 *
+	 * @var list<Slot>
+	 */
+	protected array $capture = [];
 
 	/**
 	 * Keeps track of the state of the snippet
@@ -57,17 +61,19 @@ class Snippet extends Tpl
 	/**
 	 * The collection of closed slots that will be used
 	 * to pass down to the template for the snippet.
+	 *
+	 * @var array<string, Slot>
 	 */
 	protected array $slots = [];
 
 	/**
 	 * Creates a new snippet
 	 *
-	 * @param string|null $file Full path to the PHP file of the snippet;
-	 *                          can be `null` for "dummy" snippets
-	 *                          that don't exist
-	 * @param array $data Associative array with variables that
-	 *                    will be set inside the snippet
+	 * @param $file Full path to the PHP file of the snippet;
+	 *             can be `null` for "dummy" snippets
+	 *             that don't exist
+	 * @param $data Associative array with variables that
+	 *             will be set inside the snippet
 	 */
 	public function __construct(
 		protected string|null $file,
@@ -77,7 +83,8 @@ class Snippet extends Tpl
 
 	/**
 	 * Creates and opens a new snippet. This can be used
-	 * directly in a template or via the slots() helper
+	 * directly in a template or via the `snippet()`
+	 * helper with `slots: true`
 	 */
 	public static function begin(string|null $file, array $data = []): static
 	{
@@ -92,9 +99,6 @@ class Snippet extends Tpl
 	 */
 	public function close(): static
 	{
-		// make sure that ending a snippet
-		// is only supported if the snippet has
-		// been started before
 		if ($this->open === false) {
 			throw new LogicException(
 				message: 'The snippet has not been opened'
@@ -122,11 +126,86 @@ class Snippet extends Tpl
 	}
 
 	/**
-	 * Used in the endsnippet() helper
+	 * Renders the current snippet;
+	 * used by the `endsnippet()` helper
 	 */
 	public static function end(): void
 	{
 		echo static::$current?->render();
+	}
+
+	/**
+	 * Closes the last opened slot
+	 */
+	public function endslot(): void
+	{
+		$slot = array_pop($this->capture);
+
+		if ($slot === null) {
+			throw new LogicException(
+				message: 'There is no open slot to close'
+			);
+		}
+
+		$slot->close();
+		$this->slots[$slot->name()] = $slot;
+	}
+
+	/**
+	 * Returns either an open snippet capturing slots
+	 * or the template string for self-enclosed snippets
+	 */
+	public static function factory(
+		string|array|null $name,
+		array $data = [],
+		bool $slots = false
+	): static|string {
+		// instead of returning empty string when `$name` is null,
+		// allow rest of code to run, otherwise the wrong snippet would
+		// be closed and potential issues for nested snippets may occur
+		$file = $name !== null ? static::file($name) : null;
+
+		// for snippets with slots, make sure to open a new
+		// snippet and start capturing slots
+		if ($slots === true) {
+			return static::begin($file, $data);
+		}
+
+		// for snippets without slots, directly load and return
+		// the snippet's template file
+		return static::load($file, $data);
+	}
+
+	/**
+	 * Absolute path to the file for
+	 * the snippet/s taking snippets defined in plugins
+	 * into account
+	 */
+	public static function file(string|array $name): string|null
+	{
+		$kirby = App::instance();
+		$root  = static::root();
+		$names = A::wrap($name);
+
+		foreach ($names as $name) {
+			$name = (string)$name;
+
+			if (isset(static::$cache[$name]) === true) {
+				return static::$cache[$name];
+			}
+
+			$file = $root . '/' . $name . '.php';
+
+			if (F::exists($file, $root) === false) {
+				$file = $kirby->extensions('snippets')[$name] ?? null;
+			}
+
+			if ($file) {
+				return static::$cache[$name] = $file;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -139,12 +218,11 @@ class Snippet extends Tpl
 	}
 
 	/**
-	 * Loads the code of the given snippet.
+	 * Loads the code of the given snippet
 	 *
-	 * @param string $file Path to the snippet file
-	 * @param array $data Data available inside the snippet
-	 * @param Slots|null Slots available in the snippet
-	 * @return string The rendered content of the given snippet file
+	 * @param $file Path to the snippet file
+	 * @param $data Data available inside the snippet
+	 * @param $slots Slots available inside the snippet
 	 */
 	public static function load(
 		string|null $file = null,
@@ -161,7 +239,6 @@ class Snippet extends Tpl
 			// we need to keep the "outside" snippet to compare it later
 			$outside = Snippet::$current;
 
-			// load the snippet code
 			$snippet = parent::load(
 				file: $file,
 				data: $scope
@@ -205,80 +282,6 @@ class Snippet extends Tpl
 	}
 
 	/**
-	 * Closes the last openend slot
-	 */
-	public function endslot(): void
-	{
-		// take the last slot from the capture stack
-		$slot = array_pop($this->capture);
-
-		// capture the content and close the slot
-		$slot->close();
-
-		// add the slot to the scope
-		$this->slots[$slot->name()] = $slot;
-	}
-
-	/**
-	 * Returns either an open snippet capturing slots
-	 * or the template string for self-enclosed snippets
-	 */
-	public static function factory(
-		string|array|null $name,
-		array $data = [],
-		bool $slots = false
-	): static|string {
-		// instead of returning empty string when `$name` is null,
-		// allow rest of code to run, otherwise the wrong snippet would
-		// be closed and potential issues for nested snippets may occur
-		$file = $name !== null ? static::file($name) : null;
-
-		// for snippets with slots, make sure to open a new
-		// snippet and start capturing slots
-		if ($slots === true) {
-			return static::begin($file, $data);
-		}
-
-		// for snippets without slots, directly load and return
-		// the snippet's template file
-		return static::load($file, $data);
-	}
-
-	/**
-	 * Absolute path to the file for
-	 * the snippet/s taking snippets defined in plugins
-	 * into account
-	 */
-	public static function file(string|array $name): string|null
-	{
-		$kirby = App::instance();
-		$root  = static::root();
-		$names = A::wrap($name);
-
-		foreach ($names as $name) {
-			$name = (string)$name;
-
-			// retrieve the file from the cache if it exists
-			if (isset(static::$cache[$name]) === true) {
-				return static::$cache[$name];
-			}
-
-			$file = $root . '/' . $name . '.php';
-
-			if (F::exists($file, $root) === false) {
-				$file = $kirby->extensions('snippets')[$name] ?? null;
-			}
-
-			if ($file) {
-				// cache the file for future use
-				return static::$cache[$name] = $file;
-			}
-		}
-
-		return null;
-	}
-
-	/**
 	 * Opens the snippet and starts output
 	 * buffering to catch all slots in between
 	 *
@@ -309,6 +312,8 @@ class Snippet extends Tpl
 	/**
 	 * Renders the snippet and passes the scope
 	 * with all slots and data
+	 *
+	 * @param array<string, string|null> $slots Additional slot contents by name
 	 */
 	public function render(array $data = [], array $slots = []): string
 	{
@@ -318,16 +323,14 @@ class Snippet extends Tpl
 			$this->close();
 		}
 
-		// manually add slots
-		foreach ($slots as $slotName => $slotContent) {
-			$this->slots[$slotName] = new Slot($slotName, $slotContent);
+		foreach ($slots as $name => $content) {
+			$this->slots[$name] = new Slot($name, $content);
 		}
 
 		// custom data overrides the data from the controller
 		// as well as the data passed to the Snippet instance
 		$data = array_replace_recursive($this->data, $data);
 
-		// load the template representing this snippet
 		return static::load(
 			file: $this->file,
 			data: $data,
@@ -347,31 +350,9 @@ class Snippet extends Tpl
 	}
 
 	/**
-	 * Starts a new slot with the given name
-	 */
-	public function slot(string $name = 'default'): Slot
-	{
-		$slot = new Slot($name);
-		$slot->open();
-
-		// start a new slot
-		$this->capture[] = $slot;
-
-		return $slot;
-	}
-
-	/**
-	 * Returns the slots collection
-	 */
-	public function slots(): Slots
-	{
-		return new Slots($this->slots);
-	}
-
-	/**
 	 * Returns the data variables that get passed to a snippet
 	 *
-	 * @param Slots|null $slots If null, an empty dummy object is used
+	 * @param $slots If null, an empty dummy object is used
 	 */
 	protected static function scope(
 		array $data = [],
@@ -395,5 +376,26 @@ class Snippet extends Tpl
 			'slot'  => $slots->default,
 			'slots' => $slots,
 		];
+	}
+
+	/**
+	 * Starts a new slot with the given name
+	 */
+	public function slot(string $name = 'default'): Slot
+	{
+		$slot = new Slot($name);
+		$slot->open();
+
+		$this->capture[] = $slot;
+
+		return $slot;
+	}
+
+	/**
+	 * Returns the slots collection
+	 */
+	public function slots(): Slots
+	{
+		return new Slots($this->slots);
 	}
 }

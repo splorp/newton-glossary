@@ -2,6 +2,7 @@
 
 namespace Kirby\Cms;
 
+use Closure;
 use Kirby\Exception\Exception;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\NotFoundException;
@@ -29,6 +30,13 @@ class Pages extends Collection
 	use HasUuids;
 
 	/**
+	 * All registered pages methods
+	 *
+	 * @var array<string, Closure>
+	 */
+	public static array $methods = [];
+
+	/**
 	 * Cache for the index only listed and unlisted pages
 	 */
 	protected Pages|null $index = null;
@@ -37,11 +45,6 @@ class Pages extends Collection
 	 * Cache for the index all statuses also including drafts
 	 */
 	protected Pages|null $indexWithDrafts = null;
-
-	/**
-	 * All registered pages methods
-	 */
-	public static array $methods = [];
 
 	/**
 	 * @var Page|Site|null
@@ -53,7 +56,7 @@ class Pages extends Collection
 	 * an entire second collection to the
 	 * current collection
 	 *
-	 * @param Pages<TValue>|TValue|string $object
+	 * @param Pages<TValue>|TValue|string|null $object
 	 * @return $this
 	 * @throws InvalidArgumentException When no `Page` or `Pages` object or an ID of an existing page is passed
 	 */
@@ -192,6 +195,8 @@ class Pages extends Collection
 
 	/**
 	 * Creates a pages collection from an array of props
+	 *
+	 * @param array<array<string, mixed>> $pages
 	 */
 	public static function factory(
 		array $pages,
@@ -304,14 +309,14 @@ class Pages extends Collection
 		string|null $startAt = null,
 		bool $multiLang = false
 	): Page|null {
-		$path       = explode('/', $id);
-		$item       = null;
-		$query      = $startAt;
+		$path  = explode('/', $id);
+		$item  = null;
+		$query = $startAt;
 
 		foreach ($path as $key) {
 			$collection = $item?->children() ?? $this;
 			$query      = ltrim($query . '/' . $key, '/');
-			$item       = $collection->get($query) ?? null;
+			$item       = $collection->get($query);
 
 			if (
 				$item === null &&
@@ -408,17 +413,16 @@ class Pages extends Collection
 	}
 
 	/**
-	 * Returns all unlisted pages in the collection
-	 * @return static<TValue>
-	 */
-	public function unlisted(): static
-	{
-		return $this->filter('isUnlisted', '==', true);
-	}
-
-	/**
 	 * Include all given items in the collection
 	 *
+	 * ```php
+	 * $collection1   = page('exhibitions')->children()->listed();
+	 * $collection2   = page('news')->children()->listed();
+	 * $newCollection = $collection1->merge($collection2);
+	 * ```
+	 *
+	 * @param ...$args Pages, collections or page IDs (also in arrays);
+	 *                `'drafts'` merges the drafts of the parent
 	 * @return $this|static
 	 */
 	public function merge(string|Pages|Page|array ...$args): static
@@ -472,6 +476,7 @@ class Pages extends Collection
 	 * Filter all pages by excluding the given template
 	 * @since 3.3.0
 	 *
+	 * @param string|list<string>|null $templates
 	 * @return $this|static
 	 */
 	public function notTemplate(string|array|null $templates): static
@@ -491,6 +496,8 @@ class Pages extends Collection
 
 	/**
 	 * Returns an array with all page numbers
+	 *
+	 * @return list<int|null>
 	 */
 	public function nums(): array
 	{
@@ -509,6 +516,7 @@ class Pages extends Collection
 	/**
 	 * Filter all pages by the given template
 	 *
+	 * @param string|list<string>|null $templates
 	 * @return $this|static
 	 */
 	public function template(string|array|null $templates): static
@@ -524,6 +532,15 @@ class Pages extends Collection
 		return $this->filter(
 			fn ($page) => in_array($page->intendedTemplate()->name(), $templates, true)
 		);
+	}
+
+	/**
+	 * Returns all unlisted pages in the collection
+	 * @return static<TValue>
+	 */
+	public function unlisted(): static
+	{
+		return $this->filter('isUnlisted', '==', true);
 	}
 
 	/**

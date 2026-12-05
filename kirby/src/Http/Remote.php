@@ -9,6 +9,7 @@ use Kirby\Exception\InvalidArgumentException;
 use Kirby\Filesystem\F;
 use Kirby\Toolkit\Str;
 use stdClass;
+use WeakReference;
 
 /**
  * A handy little class to handle all kinds of remote requests
@@ -21,6 +22,9 @@ class Remote
 	public const int CA_INTERNAL = 1;
 	public const int CA_SYSTEM   = 2;
 
+	/**
+	 * @var array<string, mixed>
+	 */
 	public static array $defaults = [
 		'agent'     => null,
 		'basicAuth' => null,
@@ -128,6 +132,11 @@ class Remote
 	 */
 	public function fetch(): static
 	{
+		// a header callback that captured `$this` strongly would keep the
+		// object and its curl handle (incl. the open connection) alive
+		// in a reference cycle until the next GC run
+		$remote = WeakReference::create($this);
+
 		// curl options
 		$this->curlopt = [
 			CURLOPT_URL              => $this->options['url'],
@@ -141,12 +150,12 @@ class Remote
 			CURLOPT_PROTOCOLS        => $this->options['protocols'],
 			CURLOPT_REDIR_PROTOCOLS  => $this->options['protocols'],
 			CURLOPT_HEADER           => false,
-			CURLOPT_HEADERFUNCTION   => function ($curl, $header): int {
+			CURLOPT_HEADERFUNCTION   => static function ($curl, $header) use ($remote): int {
 				$parts = Str::split($header, ':');
 
 				if (empty($parts[0]) === false && empty($parts[1]) === false) {
 					$key = array_shift($parts);
-					$this->headers[$key] = implode(':', $parts);
+					$remote->get()->headers[$key] = implode(':', $parts);
 				}
 
 				return strlen($header);
@@ -189,6 +198,7 @@ class Remote
 		if (empty($this->options['headers']) === false) {
 			// convert associative arrays to strings
 			$headers = [];
+
 			foreach ($this->options['headers'] as $key => $value) {
 				if (is_string($key) === true) {
 					$value = $key . ': ' . $value;
@@ -263,7 +273,7 @@ class Remote
 		$this->errorCode    = curl_errno($this->curl);
 		$this->errorMessage = curl_error($this->curl);
 
-		if ($this->errorCode) {
+		if ($this->errorCode !== 0) {
 			throw new Exception($this->errorMessage, $this->errorCode);
 		}
 
@@ -364,6 +374,8 @@ class Remote
 
 	/**
 	 * Returns all received headers
+	 *
+	 * @return array<string, string>
 	 */
 	public function headers(): array
 	{
@@ -381,7 +393,7 @@ class Remote
 	/**
 	 * Decode the response content
 	 *
-	 * @param bool $array decode as array or object
+	 * @param $array Decode as array or object
 	 * @psalm-return ($array is true ? array|null : stdClass|null)
 	 */
 	public function json(bool $array = true): array|stdClass|null
@@ -443,6 +455,7 @@ class Remote
 	 * Resolves a hostname to all of its IPv4 and IPv6 addresses
 	 * @since 6.0.0
 	 *
+	 * @return list<string>
 	 * @throws InvalidArgumentException when the host cannot be resolved
 	 */
 	protected function resolveHost(string $host): array

@@ -2,6 +2,7 @@
 
 namespace Kirby\Http;
 
+use Kirby\Exception\BadMethodCallException;
 use Kirby\Toolkit\Str;
 use Whoops\Handler\PrettyPageHandler;
 
@@ -14,20 +15,30 @@ use Whoops\Handler\PrettyPageHandler;
 class Url
 {
 	/**
-	 * The base Url to build absolute Urls from
-	 */
-	public static string|null $home = '/';
-
-	/**
 	 * The current Uri object as string
 	 */
 	public static string|null $current = null;
+
+	/**
+	 * The base Url to build absolute Urls from
+	 */
+	public static string|null $home = '/';
 
 	/**
 	 * Facade for all Uri object methods
 	 */
 	public static function __callStatic(string $method, array $arguments)
 	{
+		// `Uri::__call()` would return `null` for anything unknown
+		if (
+			method_exists(Uri::class, $method) === false &&
+			property_exists(Uri::class, $method) === false
+		) {
+			throw new BadMethodCallException(
+				message: 'The method: "' . $method . '" does not exist'
+			);
+		}
+
 		$uri = new Uri($arguments[0] ?? static::current());
 		return $uri->$method(...array_slice($arguments, 1));
 	}
@@ -79,7 +90,7 @@ class Url
 		$handler->setEditor($editor);
 
 		$href = $handler->getEditorHref($file, $line);
-		return is_string($href) ? $href : null;
+		return is_string($href) === true ? $href : null;
 	}
 
 	/**
@@ -88,28 +99,14 @@ class Url
 	 */
 	public static function fix(string|null $url = null): string|null
 	{
+		$url ??= '';
+
 		// make sure to not touch absolute urls
-		if (!preg_match('!^(https|http|ftp)\:\/\/!i', $url ?? '')) {
+		if (preg_match('!^(https|http|ftp)\:\/\/!i', $url) !== 1) {
 			return 'http://' . $url;
 		}
 
 		return $url;
-	}
-
-	/**
-	 * Returns the home url if defined
-	 */
-	public static function home(): string
-	{
-		return static::$home ?? '/';
-	}
-
-	/**
-	 * Returns the url to the executed script
-	 */
-	public static function index(array $props = []): string
-	{
-		return Uri::index($props)->toString();
 	}
 
 	/**
@@ -137,6 +134,22 @@ class Url
 	}
 
 	/**
+	 * Returns the home url if defined
+	 */
+	public static function home(): string
+	{
+		return static::$home ?? '/';
+	}
+
+	/**
+	 * Returns the url to the executed script
+	 */
+	public static function index(array $props = []): string
+	{
+		return Uri::index($props)->toString();
+	}
+
+	/**
 	 * Checks if an URL is absolute
 	 *
 	 * @psalm-assert-if-true non-empty-string $url
@@ -152,6 +165,14 @@ class Url
 		//  http://example.com/uri, https://example.com/uri, ftp://example.com/uri
 		//  mailto:example@example.com, geo:49.0158,8.3239?z=11
 		return preg_match('!^(//|[a-z0-9+-.]+://|mailto:|tel:|geo:)!i', $url) === 1;
+	}
+
+	/**
+	 * Return the last url the user has been on if detectable
+	 */
+	public static function last(): string
+	{
+		return Environment::getGlobally('HTTP_REFERER', '');
 	}
 
 	/**
@@ -233,14 +254,6 @@ class Url
 	}
 
 	/**
-	 * Return the last url the user has been on if detectable
-	 */
-	public static function last(): string
-	{
-		return Environment::getGlobally('HTTP_REFERER', '');
-	}
-
-	/**
 	 * Whether two URLs point to the same host
 	 *
 	 * @since 6.0.0
@@ -279,10 +292,18 @@ class Url
 		// remove the trailing slash from the path
 		$uri->setSlash(false);
 
-		$url = $base ? $uri->base() : $uri->toString();
+		$url = $base === true ? $uri->base() : $uri->toString();
 		$url = str_replace('www.', '', $url ?? '');
 
 		return Str::short($url, $length, $rep);
+	}
+
+	/**
+	 * Removes the fragment (hash) from the Url
+	 */
+	public static function stripFragment(string|null $url = null): string
+	{
+		return static::toObject($url)->setFragment(null)->toString();
 	}
 
 	/**
@@ -299,42 +320,6 @@ class Url
 	public static function stripQuery(string|null $url = null): string
 	{
 		return static::toObject($url)->setQuery(null)->toString();
-	}
-
-	/**
-	 * Removes the fragment (hash) from the Url
-	 */
-	public static function stripFragment(string|null $url = null): string
-	{
-		return static::toObject($url)->setFragment(null)->toString();
-	}
-
-	/**
-	 * Smart resolver for internal and external urls
-	 * @deprecated 5.3.0 Use `Kirby\Cms\Url::to()` instead
-	 */
-	public static function to(
-		string|null $path = null,
-		array|null $options = null
-	): string {
-		// make sure $path is string
-		$path ??= '';
-
-		// keep relative urls
-		if (
-			str_starts_with($path, './') === true ||
-			str_starts_with($path, '../') === true
-		) {
-			return $path;
-		}
-
-		$url = static::makeAbsolute($path);
-
-		if ($options === null) {
-			return $url;
-		}
-
-		return (new Uri($url, $options))->toString();
 	}
 
 	/**

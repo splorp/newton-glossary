@@ -12,6 +12,7 @@ use Kirby\Form\Mixin;
  *
  * @copyright Bastian Allgeier
  * @license   https://getkirby.com/license
+ * @since     6.0.0
  */
 class ObjectField extends InputField implements ProvidesNestedForm
 {
@@ -27,6 +28,9 @@ class ObjectField extends InputField implements ProvidesNestedForm
 		);
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
 	public function toFormValue(): array
 	{
 		if ($this->isEmptyValue($this->value) === true) {
@@ -35,12 +39,15 @@ class ObjectField extends InputField implements ProvidesNestedForm
 
 		return $this->form()
 			->fill(
-				input: $this->value ?? [],
+				input: $this->value,
 				passthrough: true
 			)
 			->toFormValues();
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
 	public function toStoredValue(): array
 	{
 		if ($this->isEmptyValue($this->value) === true) {
@@ -54,13 +61,6 @@ class ObjectField extends InputField implements ProvidesNestedForm
 				passthrough: true
 			)
 			->toStoredValues();
-	}
-
-	protected function validations(): array
-	{
-		return [
-			'object' => $this->validateObject(...)
-		];
 	}
 
 	protected function validateObject(array|string|null $value): void
@@ -86,5 +86,12 @@ class ObjectField extends InputField implements ProvidesNestedForm
 				'message' => implode("\n", $error['message'])
 			]
 		);
+	}
+
+	protected function validations(): array
+	{
+		return [
+			'object' => fn ($value) => $this->validateObject($value)
+		];
 	}
 }

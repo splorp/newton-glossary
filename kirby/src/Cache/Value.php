@@ -2,6 +2,7 @@
 
 namespace Kirby\Cache;
 
+use JsonException;
 use Throwable;
 
 /**
@@ -17,11 +18,10 @@ class Value
 	protected int $created;
 
 	/**
-	 * Constructor
-	 *
-	 * @param int $minutes the number of minutes until the value expires
-	 *                     or an absolute UNIX timestamp
-	 * @param int|null $created the UNIX timestamp when the value has been created  (defaults to the current time)
+	 * @param $minutes The number of minutes until the value expires
+	 *                or an absolute UNIX timestamp
+	 * @param $created The UNIX timestamp when the value has been created
+	 *                (defaults to the current time)
 	 *
 	 * @todo Rename $minutes property to $expiry to reflect
 	 *       both minutes and absolute timestamps
@@ -93,15 +93,9 @@ class Value
 	}
 
 	/**
-	 * Converts the object to a JSON string
-	 */
-	public function toJson(): string
-	{
-		return json_encode($this->toArray(), JSON_THROW_ON_ERROR);
-	}
-
-	/**
 	 * Converts the object to an array
+	 *
+	 * @return array{created: int, minutes: int, value: mixed}
 	 */
 	public function toArray(): array
 	{
@@ -110,6 +104,21 @@ class Value
 			'minutes' => $this->minutes,
 			'value'   => $this->value,
 		];
+	}
+
+	/**
+	 * Converts the object to a JSON string;
+	 * returns an empty string if the value cannot
+	 * be encoded (e.g. invalid UTF-8), which results
+	 * in an empty cache entry that is treated as a miss
+	 */
+	public function toJson(): string
+	{
+		try {
+			return json_encode($this->toArray(), JSON_THROW_ON_ERROR);
+		} catch (JsonException) {
+			return '';
+		}
 	}
 
 	/**

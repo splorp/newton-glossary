@@ -16,7 +16,7 @@ use SensitiveParameter;
  * The policy can be defined as a set of preset rules,
  * a regular expression or a custom callback.
  *
- * @example
+ * ```php
  * // preset rules
  * 'auth' => [
  *   'passwords' => [
@@ -45,6 +45,7 @@ use SensitiveParameter;
  *
  * // validate manually, e.g. in a frontend registration form
  * $kirby->auth()->passwords()->validate($password);
+ * ```
  *
  * @copyright Bastian Allgeier
  * @license   https://getkirby.com/license
@@ -53,16 +54,16 @@ use SensitiveParameter;
 class Passwords
 {
 	/**
-	 * Absolute minimum length that is enforced
-	 */
-	public const MINLENGTH = 8;
-
-	/**
 	 * Absolute maximum length that is enforced;
 	 * longer passwords can cause DoS attacks and
 	 * are therefore blocked in the auth system
 	 */
 	public const MAXLENGTH = 1000;
+
+	/**
+	 * Absolute minimum length that is enforced
+	 */
+	public const MINLENGTH = 8;
 
 	/**
 	 * @param $rules Preset rules, a regex or a callback
@@ -164,7 +165,9 @@ class Passwords
 		}
 
 		foreach (['uppercase', 'lowercase', 'digits', 'symbols'] as $rule) {
-			if (($count = static::count($this->rules[$rule] ?? false)) > 0) {
+			$count = static::count($this->rules[$rule] ?? false);
+
+			if ($count > 0) {
 				$requirements[] = I18n::template(
 					'user.password.hint.' . $rule,
 					['count' => $count]

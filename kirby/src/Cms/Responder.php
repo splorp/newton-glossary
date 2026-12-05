@@ -5,6 +5,7 @@ namespace Kirby\Cms;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Filesystem\Mime;
 use Kirby\Http\Response as HttpResponse;
+use Kirby\Http\Uri;
 use Kirby\Http\VolatileHeaders;
 use Kirby\Toolkit\Str;
 use Stringable;
@@ -18,17 +19,6 @@ use Stringable;
 class Responder implements Stringable
 {
 	/**
-	 * Timestamp when the response expires
-	 * in Kirby's cache
-	 */
-	protected int|null $expires = null;
-
-	/**
-	 * HTTP status code
-	 */
-	protected int|null $code = null;
-
-	/**
 	 * Response body
 	 */
 	protected string|null $body = null;
@@ -40,7 +30,20 @@ class Responder implements Stringable
 	protected bool $cache = true;
 
 	/**
+	 * HTTP status code
+	 */
+	protected int|null $code = null;
+
+	/**
+	 * Timestamp when the response expires
+	 * in Kirby's cache
+	 */
+	protected int|null $expires = null;
+
+	/**
 	 * HTTP headers
+	 *
+	 * @var array<string, string>
 	 */
 	protected array $headers = [];
 
@@ -59,6 +62,8 @@ class Responder implements Stringable
 	/**
 	 * List of cookie names the response
 	 * relies on
+	 *
+	 * @var list<string>
 	 */
 	protected array $usesCookies = [];
 
@@ -78,7 +83,7 @@ class Responder implements Stringable
 	/**
 	 * Setter and getter for the response body
 	 *
-	 * @return $this|string|null
+	 * @return ($body is null ? string|null : static)
 	 */
 	public function body(string|null $body = null): static|string|null
 	{
@@ -96,7 +101,7 @@ class Responder implements Stringable
 	 * by Kirby's cache
 	 * @since 3.5.5
 	 *
-	 * @return bool|$this
+	 * @return ($cache is null ? bool : static)
 	 */
 	public function cache(bool|null $cache = null): bool|static
 	{
@@ -114,50 +119,17 @@ class Responder implements Stringable
 	}
 
 	/**
-	 * Setter and getter for the flag that defines
-	 * whether the current response uses the HTTP
-	 * `Authorization` request header
-	 * @since 3.7.0
+	 * Setter and getter for the status code
 	 *
-	 * @return bool|$this
+	 * @return ($code is null ? int|null : static)
 	 */
-	public function usesAuth(bool|null $usesAuth = null): bool|static
+	public function code(int|null $code = null): static|int|null
 	{
-		if ($usesAuth === null) {
-			return $this->usesAuth;
+		if ($code === null) {
+			return $this->code;
 		}
 
-		$this->usesAuth = $usesAuth;
-		return $this;
-	}
-
-	/**
-	 * Setter for a cookie name that is
-	 * used by the response
-	 * @since 3.7.0
-	 */
-	public function usesCookie(string $name): void
-	{
-		// only add unique names
-		if (in_array($name, $this->usesCookies, true) === false) {
-			$this->usesCookies[] = $name;
-		}
-	}
-
-	/**
-	 * Setter and getter for the list of cookie
-	 * names the response relies on
-	 * @since 3.7.0
-	 *
-	 * @return array|$this
-	 */
-	public function usesCookies(array|null $usesCookies = null): array|static
-	{
-		if ($usesCookies === null) {
-			return $this->usesCookies;
-		}
-
-		$this->usesCookies = $usesCookies;
+		$this->code = $code;
 		return $this;
 	}
 
@@ -167,8 +139,8 @@ class Responder implements Stringable
 	 * @since 3.5.5
 	 *
 	 * @param int|string|null $expires Timestamp, number of minutes or time string to parse
-	 * @param bool $override If `true`, the already defined timestamp will be overridden
-	 * @return int|null|$this
+	 * @param $override If `true`, the already defined timestamp will be overridden
+	 * @return int|$this|null
 	 */
 	public function expires($expires = null, bool $override = false): static|int|null
 	{
@@ -187,18 +159,17 @@ class Responder implements Stringable
 		if (is_int($expires) === true && $expires < 1000000000) {
 			// number of minutes
 			$expires = time() + ($expires * 60);
-
 		} elseif (is_int($expires) !== true) {
 			// time string
-			$parsedExpires = strtotime($expires);
+			$parsed = strtotime($expires);
 
-			if (is_int($parsedExpires) !== true) {
+			if (is_int($parsed) !== true) {
 				throw new InvalidArgumentException(
 					message: 'Invalid time string "' . $expires . '"'
 				);
 			}
 
-			$expires = $parsedExpires;
+			$expires = $parsed;
 		}
 
 		// by default only ever *reduce* the cache expiry time
@@ -210,21 +181,6 @@ class Responder implements Stringable
 			$this->expires = $expires;
 		}
 
-		return $this;
-	}
-
-	/**
-	 * Setter and getter for the status code
-	 *
-	 * @return ($code is null ? int|null : static)
-	 */
-	public function code(int|null $code = null): static|int|null
-	{
-		if ($code === null) {
-			return $this->code;
-		}
-
-		$this->code = $code;
 		return $this;
 	}
 
@@ -248,7 +204,7 @@ class Responder implements Stringable
 	 * Setter and getter for a single header
 	 *
 	 * @param string|false|null $value
-	 * @param bool $lazy If `true`, an existing header value is not overridden
+	 * @param $lazy If `true`, an existing header value is not overridden
 	 * @return ($value is null ? string|null : static)
 	 */
 	public function header(
@@ -276,7 +232,8 @@ class Responder implements Stringable
 	/**
 	 * Setter and getter for all headers
 	 *
-	 * @return ($headers is null ? array : static)
+	 * @param array<string, string>|null $headers
+	 * @return ($headers is null ? array<string, string> : static)
 	 */
 	public function headers(array|null $headers = null): static|array
 	{
@@ -290,11 +247,7 @@ class Responder implements Stringable
 			}
 
 			// inject CORS headers if enabled
-			$corsHeaders = Cors::headers();
-
-			if ($corsHeaders !== []) {
-				$injectedHeaders = [...$injectedHeaders, ...$corsHeaders];
-			}
+			$injectedHeaders = [...$injectedHeaders, ...Cors::headers()];
 
 			if ($isPrivate === false) {
 				// the response is public, but it may
@@ -313,9 +266,8 @@ class Responder implements Stringable
 				if (isset($injectedHeaders['Vary']) === true) {
 					// split CORS Vary into individual values
 					// to avoid duplication
-					$corsVaryValues = explode(',', $injectedHeaders['Vary']);
-					$corsVaryValues = array_map(trim(...), $corsVaryValues);
-					array_push($vary, ...$corsVaryValues);
+					$cors = explode(',', $injectedHeaders['Vary']);
+					array_push($vary, ...array_map(trim(...), $cors));
 				}
 
 				if ($vary !== []) {
@@ -333,11 +285,37 @@ class Responder implements Stringable
 	}
 
 	/**
+	 * Checks whether the response needs to be exempted from
+	 * all caches due to using dynamic data based on auth
+	 * and/or cookies; the request data only matters if it
+	 * is actually used/relied on by the response
+	 *
+	 * @since 3.7.0
+	 * @unstable
+	 */
+	public static function isPrivate(bool $usesAuth, array $usesCookies): bool
+	{
+		$kirby = App::instance();
+
+		if ($usesAuth === true && $kirby->request()->hasAuth() === true) {
+			return true;
+		}
+
+		foreach ($usesCookies as $cookie) {
+			if (isset($_COOKIE[$cookie]) === true) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Shortcut to configure a json response
 	 *
-	 * @return string|$this
+	 * @return $this
 	 */
-	public function json(array|null $json = null): static|string
+	public function json(array|null $json = null): static
 	{
 		if ($json !== null) {
 			$this->body(json_encode($json, JSON_THROW_ON_ERROR));
@@ -349,13 +327,21 @@ class Responder implements Stringable
 	/**
 	 * Shortcut to create a redirect response
 	 *
+	 * @param $inherit Keep the query and params of the current request (since 5.7.0)
 	 * @return $this
 	 */
 	public function redirect(
 		string|null $location = null,
-		int|null $code = null
+		int|null $code = null,
+		bool $inherit = false
 	): static {
 		$location = Url::to($location ?? '/');
+
+		if ($inherit === true) {
+			$current  = App::instance()->request()->url();
+			$location = (new Uri($location))->inherit($current)->toString();
+		}
+
 		$location = Url::unIdn($location);
 
 		return $this
@@ -370,7 +356,7 @@ class Responder implements Stringable
 	{
 		if ($body instanceof HttpResponse) {
 			// inject headers from the responder into the response
-			// (only if they are not already set);
+			// (only if they are not already set)
 			$body->setHeaderFallbacks($this->headers());
 			return $body;
 		}
@@ -385,6 +371,8 @@ class Responder implements Stringable
 	/**
 	 * Converts the response configuration
 	 * to an array
+	 *
+	 * @return array{body: string|null, code: int|null, headers: array<string, string>, type: string|null}
 	 */
 	public function toArray(): array
 	{
@@ -404,6 +392,8 @@ class Responder implements Stringable
 	 * that can safely be cached
 	 *
 	 * @since 5.2.0
+	 *
+	 * @return array{body: string|null, code: int|null, headers: array<string, string>, type: string|null}
 	 */
 	public function toCacheArray(): array
 	{
@@ -438,41 +428,52 @@ class Responder implements Stringable
 	}
 
 	/**
-	 * Checks whether the response needs to be exempted from
-	 * all caches due to using dynamic data based on auth
-	 * and/or cookies; the request data only matters if it
-	 * is actually used/relied on by the response
-	 *
+	 * Setter and getter for the flag that defines
+	 * whether the current response uses the HTTP
+	 * `Authorization` request header
 	 * @since 3.7.0
-	 * @unstable
+	 *
+	 * @return ($usesAuth is null ? bool : static)
 	 */
-	public static function isPrivate(bool $usesAuth, array $usesCookies): bool
+	public function usesAuth(bool|null $usesAuth = null): bool|static
 	{
-		$kirby = App::instance();
-
-		if ($usesAuth === true && $kirby->request()->hasAuth() === true) {
-			return true;
+		if ($usesAuth === null) {
+			return $this->usesAuth;
 		}
 
-		foreach ($usesCookies as $cookie) {
-			if (isset($_COOKIE[$cookie]) === true) {
-				return true;
-			}
-		}
-
-		return false;
+		$this->usesAuth = $usesAuth;
+		return $this;
 	}
 
 	/**
-	 * Marks headers (or header parts) as request-dependent, so they
-	 * can be subtracted before caching a response snapshot
-	 *
-	 * @since 5.2.0
-	 * @deprecated 5.3.0 Use `::volatileHeaders()->mark($name, $values)` instead. Will be removed in Kirby 6.
+	 * Setter for a cookie name that is
+	 * used by the response
+	 * @since 3.7.0
 	 */
-	public function markVolatileHeader(string $name, array|null $values = null): void
+	public function usesCookie(string $name): void
 	{
-		$this->volatileHeaders()->mark($name, $values);
+		// only add unique names
+		if (in_array($name, $this->usesCookies, true) === false) {
+			$this->usesCookies[] = $name;
+		}
+	}
+
+	/**
+	 * Setter and getter for the list of cookie
+	 * names the response relies on
+	 * @since 3.7.0
+	 *
+	 * @param list<string>|null $usesCookies
+	 * @return ($usesCookies is null ? list<string> : static)
+	 */
+	public function usesCookies(array|null $usesCookies = null): array|static
+	{
+		if ($usesCookies === null) {
+			return $this->usesCookies;
+		}
+
+		$this->usesCookies = $usesCookies;
+		return $this;
 	}
 
 	/**

@@ -17,10 +17,10 @@ use Kirby\Toolkit\Str;
  */
 class Visitor
 {
-	protected string|null $ip = null;
-	protected string|null $userAgent = null;
 	protected string|null $acceptedLanguage = null;
 	protected string|null $acceptedMimeType = null;
+	protected string|null $ip = null;
+	protected string|null $userAgent = null;
 
 	/**
 	 * Creates a new visitor object.
@@ -78,8 +78,8 @@ class Visitor
 		foreach ($accepted as $language) {
 			$value  = $language['value'];
 			$parts  = Str::split($value, '-');
-			$code   = isset($parts[0]) ? Str::lower($parts[0]) : null;
-			$region = isset($parts[1]) ? Str::upper($parts[1]) : null;
+			$code   = isset($parts[0]) === true ? Str::lower($parts[0]) : null;
+			$region = isset($parts[1]) === true ? Str::upper($parts[1]) : null;
 			$locale = $region ? $code . '_' . $region : $code;
 
 			$languages[$locale] = new Obj([
@@ -92,22 +92,6 @@ class Visitor
 		}
 
 		return new Collection($languages);
-	}
-
-	/**
-	 * Checks if the user accepts the given language
-	 */
-	public function acceptsLanguage(string $code): bool
-	{
-		$mode = Str::contains($code, '_') === true ? 'locale' : 'code';
-
-		foreach ($this->acceptedLanguages() as $language) {
-			if ($language->$mode() === $code) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -130,6 +114,8 @@ class Visitor
 
 	/**
 	 * Returns a collection of all accepted mime types
+	 *
+	 * @return Collection<Obj>
 	 */
 	public function acceptedMimeTypes(): Collection
 	{
@@ -138,12 +124,28 @@ class Visitor
 
 		foreach ($accepted as $mime) {
 			$mimes[$mime['value']] = new Obj([
-				'type'     => $mime['value'],
-				'quality'  => $mime['quality'],
+				'type'    => $mime['value'],
+				'quality' => $mime['quality'],
 			]);
 		}
 
 		return new Collection($mimes);
+	}
+
+	/**
+	 * Checks if the user accepts the given language
+	 */
+	public function acceptsLanguage(string $code): bool
+	{
+		$mode = Str::contains($code, '_') === true ? 'locale' : 'code';
+
+		foreach ($this->acceptedLanguages() as $language) {
+			if ($language->$mode() === $code) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -184,7 +186,7 @@ class Visitor
 	 * is most accepted (= preferred) by the visitor
 	 * @since 3.3.0
 	 *
-	 * @param string ...$mimeTypes MIME types to query for
+	 * @param ...$mimeTypes MIME types to query for
 	 * @return string|null Preferred MIME type
 	 */
 	public function preferredMimeType(string ...$mimeTypes): string|null

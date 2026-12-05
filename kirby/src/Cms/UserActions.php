@@ -50,6 +50,11 @@ trait UserActions
 				// so the opt-in must not carry over to the new one
 				if ($user->secret('email') === true) {
 					$user->writeSecret('email', null);
+
+					// keep the user logged in to the current browser
+					if ($user->isLoggedIn() === true) {
+						$user->loginPasswordless();
+					}
 				}
 
 				return $user;
@@ -81,7 +86,7 @@ trait UserActions
 	#[BlockCollectionAccess]
 	public function changeName(string $name): static
 	{
-		$name = trim($name);
+		$name = trim(strip_tags($name));
 
 		return $this->commit(
 			action:    'changeName',
@@ -151,20 +156,6 @@ trait UserActions
 	}
 
 	/**
-	 * Changes the user's TOTP secret
-	 * @since 4.0.0
-	 * @deprecated 6.0.0 Use `self::changeSecret('totp')` instead
-	 */
-	#[BlockCollectionAccess]
-	public function changeTotp(
-		#[SensitiveParameter]
-		string|null $secret
-	): static {
-		$this->guards()->ensureExecutable('changeSecret', 'totp', $secret);
-		return $this->changeSecret('totp', $secret);
-	}
-
-	/**
 	 * Stores secrets for the user
 	 * @since 6.0.0
 	 */
@@ -200,15 +191,31 @@ trait UserActions
 	}
 
 	/**
+	 * Changes the user's TOTP secret
+	 * @since 4.0.0
+	 * @deprecated 6.0.0 Use `self::changeSecret('totp')` instead
+	 */
+	#[BlockCollectionAccess]
+	public function changeTotp(
+		#[SensitiveParameter]
+		string|null $secret
+	): static {
+		$this->guards()->ensureExecutable('changeSecret', 'totp', $secret);
+		return $this->changeSecret('totp', $secret);
+	}
+
+	/**
 	 * Commits a user action, by following these steps
 	 *
-	 * 1. applies the `before` hook
-	 * 2. checks the action rules
-	 * 3. commits the action
-	 * 4. applies the `after` hook
-	 * 5. returns the result
+	 * 1. checks the action guards
+	 * 2. applies the `before` hook
+	 * 3. checks the action guards again
+	 * 4. runs the action callback
+	 * 5. updates the app-wide model state
+	 * 6. applies the `after` hook, flushes the pages cache
+	 *    and returns the result of the hook
 	 *
-	 * @throws PermissionException
+	 * @throws PermissionException If the user is the almighty Kirby user
 	 */
 	protected function commit(
 		string $action,
@@ -569,6 +576,38 @@ trait UserActions
 			...$this->credentials(),
 			...$credentials
 		]);
+	}
+
+	/**
+	 * Writes a secret without guards and hooks and keeps the password
+	 * timestamp, for state that must not end the user's sessions
+	 * (e.g. the signature counter of a passkey after a login)
+	 *
+	 * @internal
+	 * @throws LogicException If the key is the password
+	 * @since 6.0.0
+	 */
+	#[BlockCollectionAccess]
+	public function updateSecret(
+		string $key,
+		#[SensitiveParameter]
+		mixed $secret
+	): bool {
+		// a new password must always end the other sessions
+		if ($key === 'password') {
+			throw new LogicException(
+				message: 'The password cannot be updated without ending the sessions'
+			);
+		}
+
+		$timestamp = $this->passwordTimestamp();
+		$result    = $this->writeSecret($key, $secret);
+
+		if ($timestamp !== null) {
+			touch($this->secretsFile(), $timestamp);
+		}
+
+		return $result;
 	}
 
 	/**

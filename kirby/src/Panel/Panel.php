@@ -7,6 +7,7 @@ use Kirby\Cms\Url as CmsUrl;
 use Kirby\Http\Response;
 use Kirby\Http\Uri;
 use Kirby\Http\Url;
+use Kirby\Toolkit\HtmlString;
 use Kirby\Toolkit\Str;
 
 /**
@@ -22,6 +23,7 @@ use Kirby\Toolkit\Str;
 class Panel
 {
 	protected Access|null $access = null;
+
 	/**
 	 * Areas cached per user id, since the available
 	 * areas change when the user logs in or out
@@ -112,6 +114,15 @@ class Panel
 	}
 
 	/**
+	 * Checks if the given URL is a Panel Url
+	 * @since 6.0.0
+	 */
+	public function isPanelUrl(string $url): bool
+	{
+		return Str::startsWith($url, $this->kirby->url('panel'));
+	}
+
+	/**
 	 * Checks for a Panel request via get parameters or headers
 	 */
 	public function isStateRequest(): bool
@@ -128,15 +139,6 @@ class Panel
 	}
 
 	/**
-	 * Checks if the given URL is a Panel Url
-	 * @since 6.0.0
-	 */
-	public function isPanelUrl(string $url): bool
-	{
-		return Str::startsWith($url, $this->kirby->url('panel'));
-	}
-
-	/**
 	 * Returns a JSON response
 	 * for State calls
 	 */
@@ -144,7 +146,7 @@ class Panel
 	{
 		$request = App::instance()->request();
 
-		return Response::json($data, $code, (bool)$request->get('_pretty'), [
+		return Response::json(HtmlString::resolve($data), $code, (bool)$request->get('_pretty'), [
 			'X-Panel'       => 'true',
 			'Cache-Control' => 'no-store, private'
 		]);

@@ -26,6 +26,7 @@ class Normalizer
 	 * field types onto the picker fields
 	 *
 	 * @unstable
+	 * @var array<string, string>
 	 */
 	public static array $fieldAliases = [
 		'files' => 'filepicker',
@@ -39,6 +40,7 @@ class Normalizer
 	 * map, because it is unwrapped into its own fields.
 	 *
 	 * @unstable
+	 * @var array<string, string>
 	 */
 	public static array $sectionFields = [
 		'files' => 'filelist',
@@ -130,8 +132,8 @@ class Normalizer
 				continue;
 			}
 
-			// fallback to default props when true is passed
-			if ($section === true) {
+			// fallback to default props when true or null is passed
+			if ($section === true || $section === null) {
 				$section = [];
 			}
 
@@ -299,7 +301,7 @@ class Normalizer
 	/**
 	 * Normalize field props for a single field
 	 *
-	 * @throws InvalidArgumentException If the filed name is missing or the field type is invalid
+	 * @throws InvalidArgumentException If the field name is missing or the field type is invalid
 	 */
 	public static function normalizeFieldProps(
 		array|string $props,
@@ -434,7 +436,7 @@ class Normalizer
 			}
 
 			// inject all tab extensions
-			$props = Blueprint::extend($props);
+			$props = Blueprint::extend($props ?? []);
 			$props = $this->convertSectionsToFields($props);
 			$props = $this->convertFieldsToColumns($props);
 
@@ -608,7 +610,7 @@ class Normalizer
 
 		return A::map(
 			$fields,
-			fn ($field) => array_replace_recursive(['when' => $when], $field)
+			fn (array $field) => array_replace_recursive(['when' => $when], $field)
 		);
 	}
 }

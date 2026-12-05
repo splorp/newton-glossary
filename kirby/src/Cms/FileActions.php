@@ -14,7 +14,6 @@ use Kirby\Image\Darkroom;
 use Kirby\Toolkit\BlockCollectionAccess;
 use Kirby\Uuid\Uuid;
 use Kirby\Uuid\Uuids;
-use Throwable;
 
 /**
  * FileActions
@@ -119,7 +118,7 @@ trait FileActions
 	public function changeSort(int $sort): static
 	{
 		// skip if the sort number stays the same
-		if ($this->sort()->value() === $sort) {
+		if ($this->sort()->toString() === (string)$sort) {
 			return $this;
 		}
 
@@ -173,11 +172,13 @@ trait FileActions
 	/**
 	 * Commits a file action, by following these steps
 	 *
-	 * 1. applies the `before` hook
-	 * 2. checks the action rules
-	 * 3. commits the store action
-	 * 4. applies the `after` hook
-	 * 5. returns the result
+	 * 1. checks the action guards
+	 * 2. applies the `before` hook
+	 * 3. checks the action guards again
+	 * 4. runs the action callback
+	 * 5. updates the app-wide model state
+	 * 6. applies the `after` hook, flushes the pages cache
+	 *    and returns the result of the hook
 	 */
 	protected function commit(
 		string $action,
@@ -225,7 +226,7 @@ trait FileActions
 	 * writing, so it can be replaced by any other
 	 * way of generating files.
 	 *
-	 * @param bool $move If set to `true`, the source will be deleted
+	 * @param $move If set to `true`, the source will be deleted
 	 * @throws InvalidArgumentException
 	 * @throws LogicException
 	 */
@@ -313,11 +314,23 @@ trait FileActions
 				// remove all public versions, lock and clear UUID cache
 				$file->unpublish();
 
-				// ingest the upload and resize it on the way if configured
-				$file = $file->ingest($upload, $create, $move);
+				// only move the original source if intended
+				$method = $move === true ? 'move' : 'copy';
 
-				// store the content once the final filename is known
+				// overwrite the original
+				if (F::$method($upload->root(), $file->root(), true) !== true) {
+					// @codeCoverageIgnoreStart
+					throw new LogicException(
+						message: 'The file could not be created'
+					);
+					// @codeCoverageIgnoreEnd
+				}
+
+				// store the content first, manipulate() works on a fresh clone
 				$file->changeStorage($storage);
+
+				// resize the file on upload if configured
+				$file = $file->manipulate($create);
 
 				$file->uuid()?->populate();
 
@@ -362,62 +375,6 @@ trait FileActions
 	}
 
 	/**
-	 * Ingests the source into the file's root. If options are given,
-	 * the source is resized in the cache folder beforehand.
-	 */
-	protected function ingest(
-		FilesystemFile $source,
-		array|null $options = null,
-		bool $move = false
-	): static {
-		$root   = $source->root();
-		$method = $move === true ? 'move' : 'copy';
-		$format = null;
-
-		if ($options !== null && $options !== []) {
-			$tmp = $this->kirby()->root('cache') . '/.uploads/' . uniqid() . '.' . $this->filename();
-
-			F::$method($root, $tmp);
-
-			$root   = $tmp;
-			$method = 'move';
-
-			// check the copy as it carries the final extension,
-			// the source might have none (e.g. `tmp_name` from forms)
-			if ($this->assetFactory($tmp)->isResizable() === true) {
-				try {
-					// apply the options on top of the defaults
-					// instead of the global thumb settings
-					$this->kirby()->thumb($tmp, $tmp, [
-						...Darkroom::defaultOptions(),
-						...$options
-					]);
-				} catch (Throwable $e) {
-					F::remove($tmp);
-					throw $e;
-				}
-
-				$format = $options['format'] ?? null;
-			}
-		}
-
-		if (F::$method($root, $this->root(), true) !== true) {
-			// @codeCoverageIgnoreStart
-			throw new LogicException(
-				message: 'The file could not be created'
-			);
-			// @codeCoverageIgnoreEnd
-		}
-
-		// change the file extension if format option configured
-		if ($format !== null) {
-			return $this->changeExtension($this, $format);
-		}
-
-		return $this;
-	}
-
-	/**
 	 * Resizes/crops the original file with Kirby's thumb handler
 	 */
 	#[BlockCollectionAccess]
@@ -428,8 +385,21 @@ trait FileActions
 			return $this;
 		}
 
-		// resize a copy and put it back in place
-		return $this->ingest($this->asset(), $options)->clone();
+		// apply the options on top of the defaults
+		// instead of the global thumb settings
+		$options = [...Darkroom::defaultOptions(), ...$options];
+
+		// generate image file and overwrite it in place
+		$this->kirby()->thumb($this->root(), $this->root(), $options);
+
+		$file = $this->clone();
+
+		// change the file extension if format option configured
+		if ($format = $options['format'] ?? null) {
+			$file = $file->changeExtension($file, $format);
+		}
+
+		return $file;
 	}
 
 	protected static function normalizeProps(array $props): array
@@ -481,7 +451,7 @@ trait FileActions
 	 * finally decides what it will support as
 	 * source.
 	 *
-	 * @param bool $move If set to `true`, the source will be deleted
+	 * @param $move If set to `true`, the source will be deleted
 	 * @throws LogicException
 	 */
 	#[BlockCollectionAccess]
@@ -502,10 +472,19 @@ trait FileActions
 				// delete all public versions
 				$file->unpublish(true);
 
-				// overwrite the original and apply the
-				// resizing/crop options from the blueprint
+				// only move the original source if intended
+				$method = $move === true ? 'move' : 'copy';
+
+				// overwrite the original
+				if (F::$method($upload->root(), $file->root(), true) !== true) {
+					throw new LogicException(
+						message: 'The file could not be created'
+					);
+				}
+
+				// apply the resizing/crop options from the blueprint
 				$create = $file->blueprint()->create();
-				$file   = $file->ingest($upload, $create, $move);
+				$file   = $file->manipulate($create);
 
 				// return a fresh clone
 				return $file->clone();
@@ -545,7 +524,10 @@ trait FileActions
 		bool $validate = false
 	): static {
 		// delete all public media versions when focus field gets changed
-		if (($input['focus'] ?? null) !== $this->focus()->value()) {
+		if (
+			array_key_exists('focus', $input ?? []) === true &&
+			$input['focus'] !== $this->focus()->value()
+		) {
 			$this->unpublish(true);
 		}
 

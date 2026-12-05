@@ -20,15 +20,14 @@ use Stringable;
 class Response implements Stringable
 {
 	/**
-	 * Store for all registered headers,
-	 * which will be sent with the response
-	 */
-	protected array $headers = [];
-
-	/**
 	 * The response body
 	 */
 	protected string $body;
+
+	/**
+	 * The content type charset
+	 */
+	protected string $charset = 'UTF-8';
 
 	/**
 	 * The HTTP response code
@@ -36,14 +35,15 @@ class Response implements Stringable
 	protected int $code;
 
 	/**
+	 * Store for all registered headers,
+	 * which will be sent with the response
+	 */
+	protected array $headers = [];
+
+	/**
 	 * The content type for the response
 	 */
 	protected string $type;
-
-	/**
-	 * The content type charset
-	 */
-	protected string $charset = 'UTF-8';
 
 	/**
 	 * Creates a new response object
@@ -125,7 +125,7 @@ class Response implements Stringable
 	 * Creates a response that triggers
 	 * a file download for the given file
 	 *
-	 * @param array $props Custom overrides for response props (e.g. headers)
+	 * @param $props Custom overrides for response props (e.g. headers)
 	 */
 	public static function download(
 		string $file,
@@ -179,7 +179,7 @@ class Response implements Stringable
 	 * Creates a response for a file and
 	 * sends the file content to the browser
 	 *
-	 * @param array $props Custom overrides for response props (e.g. headers)
+	 * @param $props Custom overrides for response props (e.g. headers)
 	 */
 	public static function file(string $file, array $props = []): static
 	{
@@ -205,17 +205,20 @@ class Response implements Stringable
 		return new static($props);
 	}
 
-
 	/**
 	 * Redirects to the given Urls
 	 * Urls can be relative or absolute.
 	 * @since 3.7.0
 	 *
+	 * @param $inherit Keep the query and params of the current request (since 5.7.0)
 	 * @codeCoverageIgnore
 	 */
-	public static function go(string $url = '/', int $code = 302): never
-	{
-		die(static::redirect($url, $code));
+	public static function go(
+		string $url = '/',
+		int $code = 302,
+		bool $inherit = false
+	): never {
+		exit(static::redirect($url, $code, $inherit));
 	}
 
 	/**
@@ -231,14 +234,18 @@ class Response implements Stringable
 		$after  = headers_sent($file, $line);
 
 		if ($before === false && $after === true) {
-			throw new LogicException("Disallowed output from file $file:$line, possible accidental whitespace?");
+			throw new LogicException(
+				message: 'Disallowed output from file ' . $file . ':' . $line . ', possible accidental whitespace?'
+			);
 		}
 
 		// output that is held back in an output buffer
 		// (e.g. with the `output_buffering` PHP setting)
 		// doesn't send the headers, so check if the buffer grew
 		if (ob_get_level() === $level && ob_get_length() > $length) {
-			throw new LogicException('Disallowed output, possible accidental whitespace?');
+			throw new LogicException(
+				message: 'Disallowed output, possible accidental whitespace?'
+			);
 		}
 
 		return $result;
@@ -246,8 +253,6 @@ class Response implements Stringable
 
 	/**
 	 * Getter for single headers
-	 *
-	 * @param string $key Name of the header
 	 */
 	public function header(string $key): string|null
 	{
@@ -294,9 +299,18 @@ class Response implements Stringable
 	 * Creates a redirect response,
 	 * which will send the visitor to the
 	 * given location.
+	 *
+	 * @param $inherit Keep the query and params of the current request (since 5.7.0)
 	 */
-	public static function redirect(string $location = '/', int $code = 302): static
-	{
+	public static function redirect(
+		string $location = '/',
+		int $code = 302,
+		bool $inherit = false
+	): static {
+		if ($inherit === true) {
+			$location = (new Uri($location))->inherit(Uri::current())->toString();
+		}
+
 		return new static([
 			'code' => $code,
 			'headers' => [
@@ -363,6 +377,8 @@ class Response implements Stringable
 	 * Converts all relevant response attributes
 	 * to an associative array for debugging,
 	 * testing or whatever.
+	 *
+	 * @return array{type: string, charset: string, code: int, headers: array, body: string}
 	 */
 	public function toArray(): array
 	{

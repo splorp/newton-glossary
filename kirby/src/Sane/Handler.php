@@ -18,10 +18,29 @@ use Kirby\Filesystem\F;
 abstract class Handler
 {
 	/**
+	 * Reads the contents of a file
+	 * for sanitization or validation
+	 *
+	 * @throws Exception If the file does not exist
+	 */
+	protected static function readFile(string $file): string
+	{
+		$contents = F::read($file);
+
+		if ($contents === false) {
+			throw new Exception(
+				message: 'The file "' . $file . '" does not exist'
+			);
+		}
+
+		return $contents;
+	}
+
+	/**
 	 * Sanitizes the given string
 	 *
-	 * @param bool $isExternal Whether the string is from an external file
-	 *                         that may be accessed directly
+	 * @param $isExternal Whether the string is from an external file
+	 *                   that may be accessed directly
 	 */
 	abstract public static function sanitize(
 		string $string,
@@ -39,14 +58,20 @@ abstract class Handler
 	{
 		$content   = static::readFile($file);
 		$sanitized = static::sanitize($content, isExternal: true);
-		F::write($file, $sanitized);
+
+		// the unsanitized file must never stay behind silently
+		if (F::write($file, $sanitized) !== true) {
+			throw new Exception(
+				message: 'The sanitized file "' . $file . '" could not be written'
+			);
+		}
 	}
 
 	/**
 	 * Validates file contents
 	 *
-	 * @param bool $isExternal Whether the string is from an external file
-	 *                         that may be accessed directly
+	 * @param $isExternal Whether the string is from an external file
+	 *                   that may be accessed directly
 	 *
 	 * @throws InvalidArgumentException If the file didn't pass validation
 	 * @throws Exception On other errors
@@ -67,24 +92,5 @@ abstract class Handler
 	{
 		$content = static::readFile($file);
 		static::validate($content, isExternal: true);
-	}
-
-	/**
-	 * Reads the contents of a file
-	 * for sanitization or validation
-	 *
-	 * @throws Exception If the file does not exist
-	 */
-	protected static function readFile(string $file): string
-	{
-		$contents = F::read($file);
-
-		if ($contents === false) {
-			throw new Exception(
-				message: 'The file "' . $file . '" does not exist'
-			);
-		}
-
-		return $contents;
 	}
 }

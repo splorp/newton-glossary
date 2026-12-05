@@ -15,15 +15,15 @@ class TimeField extends DateTimeField
 {
 	public const ISO = 'H:i:s';
 
-	#[Prop]
-	protected string|null $format = self::ISO;
-
 	/**
 	 * Custom format (dayjs tokens: `HH`, `hh`, `mm`, `ss`, `a`) that is
 	 * used to display the field in the Panel
 	 */
 	#[Prop(computed: true)]
-	protected string|null $display = null;
+	protected array|string|null $display = null;
+
+	#[Prop]
+	protected string|null $format = self::ISO;
 
 	#[Prop]
 	protected string|null $icon = 'clock';
@@ -53,6 +53,12 @@ class TimeField extends DateTimeField
 	#[Prop(setter: 'setStep')]
 	protected array $step = ['size' => 5, 'unit' => 'minute'];
 
+	/**
+	 * Activate/deactivate the times dropdown
+	 */
+	#[Prop]
+	protected bool $times = true;
+
 	public function display(): string
 	{
 		if ($this->display) {
@@ -67,6 +73,9 @@ class TimeField extends DateTimeField
 		return $this->format ?? static::ISO;
 	}
 
+	/**
+	 * @return 12|24
+	 */
 	public function notation(): int
 	{
 		return match ($this->notation) {
@@ -78,6 +87,11 @@ class TimeField extends DateTimeField
 	public function step(): array
 	{
 		return $this->step;
+	}
+
+	public function times(): bool
+	{
+		return $this->times;
 	}
 
 	protected function validations(): array

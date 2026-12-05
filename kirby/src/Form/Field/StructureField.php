@@ -8,6 +8,7 @@ use Kirby\Exception\InvalidArgumentException;
 use Kirby\Form\Interface\ProvidesNestedForm;
 use Kirby\Form\Mixin;
 use Kirby\Reflection\Attributes\Prop;
+use Kirby\Toolkit\A;
 use Kirby\Toolkit\Str;
 
 /**
@@ -15,6 +16,7 @@ use Kirby\Toolkit\Str;
  *
  * @copyright Bastian Allgeier
  * @license   https://getkirby.com/license
+ * @since     6.0.0
  */
 class StructureField extends InputField implements ProvidesNestedForm
 {
@@ -34,7 +36,6 @@ class StructureField extends InputField implements ProvidesNestedForm
 	 */
 	#[Prop]
 	protected int|null $limit = null;
-
 	protected array $value = [];
 
 	public function fill(mixed $value): static
@@ -43,8 +44,13 @@ class StructureField extends InputField implements ProvidesNestedForm
 			$value = $value->toArray(fn ($row) => $row->content()->toArray());
 		}
 
+		$rows = A::filter(
+			Data::decode($value, 'yaml'),
+			fn ($row) => is_array($row)
+		);
+
 		return parent::fill(
-			value: Data::decode($value, 'yaml')
+			value: array_values($rows)
 		);
 	}
 
@@ -53,6 +59,9 @@ class StructureField extends InputField implements ProvidesNestedForm
 		return $this->limit;
 	}
 
+	/**
+	 * @return list<array<string, mixed>>
+	 */
 	public function toFormValue(): array
 	{
 		$data = [];
@@ -69,6 +78,9 @@ class StructureField extends InputField implements ProvidesNestedForm
 		return $data;
 	}
 
+	/**
+	 * @return list<array<string, mixed>>
+	 */
 	public function toStoredValue(): array
 	{
 		$data     = [];
@@ -96,23 +108,14 @@ class StructureField extends InputField implements ProvidesNestedForm
 		return $data;
 	}
 
-	protected function validations(): array
-	{
-		return [
-			'min',
-			'max',
-			'structure' => $this->validateRows(...)
-		];
-	}
-
 	protected function validateRows(array $value): void
 	{
 		if ($value === []) {
 			return;
 		}
 
-		foreach ($this->value as $index => $value) {
-			$form = $this->form()->fill(input: $value);
+		foreach ($this->value as $index => $row) {
+			$form = $this->form()->fill(input: $row);
 
 			foreach ($form->fields() as $field) {
 				$errors = $field->errors();
@@ -128,5 +131,14 @@ class StructureField extends InputField implements ProvidesNestedForm
 				}
 			}
 		}
+	}
+
+	protected function validations(): array
+	{
+		return [
+			'min',
+			'max',
+			'structure' => fn ($value) => $this->validateRows($value)
+		];
 	}
 }

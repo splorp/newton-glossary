@@ -4,6 +4,7 @@ namespace Kirby\Cms;
 
 use Closure;
 use Kirby\Blueprint\Blueprint;
+use Kirby\Blueprint\PageBlueprint;
 use Kirby\Content\Content;
 use Kirby\Content\ImmutableMemoryStorage;
 use Kirby\Content\Lock;
@@ -19,7 +20,6 @@ use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\NotFoundException;
 use Kirby\Form\Fields;
 use Kirby\Form\Form;
-use Kirby\Form\Interface\ProvidesAcceptedBlueprints;
 use Kirby\Panel\Model as PanelModel;
 use Kirby\Toolkit\A;
 use Kirby\Toolkit\BlockCollectionAccess;
@@ -45,20 +45,22 @@ abstract class ModelWithContent extends Model implements Identifiable
 	 */
 	public const string|null CLASS_ALIAS = null;
 
+	public static App|null $kirby = null;
+
 	/**
 	 * Cached array of valid blueprints
 	 * that could be used for the model
+	 *
+	 * @var list<array<string, mixed>>|null
 	 */
 	public array|null $blueprints = null;
 
-	public static App|null $kirby = null;
-	protected Site|null $site;
-	protected Storage|null $storage = null;
-
 	/**
-	 * Store values used to initilaize object
+	 * Store values used to initialize object
 	 */
 	protected array $propertyData = [];
+	protected Site|null $site;
+	protected Storage|null $storage = null;
 
 	public function __construct(array $props = [])
 	{
@@ -68,6 +70,15 @@ abstract class ModelWithContent extends Model implements Identifiable
 		$this->setTranslations($props['translations'] ?? null);
 
 		$this->propertyData = $props;
+	}
+
+	/**
+	 * Makes it possible to convert the entire model
+	 * to a string. Mostly useful for debugging
+	 */
+	public function __toString(): string
+	{
+		return (string)$this->id();
 	}
 
 	/**
@@ -82,32 +93,51 @@ abstract class ModelWithContent extends Model implements Identifiable
 
 	/**
 	 * Returns an array with all blueprints that are available
+	 *
+	 * @return list<array<string, mixed>>
 	 */
 	public function blueprints(string|null $inField = null): array
 	{
-		// helper function
-		$toBlueprints = static function (iterable $fields): array {
-			$blueprints = [];
-
-			foreach ($fields as $field) {
-				if ($field instanceof ProvidesAcceptedBlueprints) {
-					foreach ($field->blueprints() as $blueprint) {
-						$blueprints[$blueprint['name']] = $blueprint;
-					}
-				}
-			}
-
-			return array_values($blueprints);
-		};
-
-		$fields = Fields::for($this);
-
 		// no caching for when collecting for a specific field
-		if ($inField !== null) {
-			return $toBlueprints([$fields->get($inField)]);
+		if ($inField === null && $this->blueprints !== null) {
+			return $this->blueprints;
 		}
 
-		return $this->blueprints ??= $toBlueprints($fields);
+		$names      = $this->blueprint()->acceptRules()->pageBlueprints($inField);
+		$blueprints = [];
+
+		foreach ($names as $name) {
+			// the full blueprint, so that a title inherited
+			// through `extends` is taken into account
+			try {
+				$blueprint = PageBlueprint::factory($this, 'pages/' . $name);
+			} catch (Throwable) {
+				$blueprint = null;
+			}
+
+			// a blueprint that cannot be loaded or
+			// created still needs an entry by its name
+			$blueprint = match ($blueprint) {
+				null    => [
+					'name'  => basename($name),
+					'title' => ucfirst($name),
+				],
+				default => [
+					'name'  => basename($blueprint->name()),
+					'title' => $blueprint->title(),
+				]
+			};
+
+			$blueprints[$blueprint['name']] = $blueprint;
+		}
+
+		$blueprints = array_values($blueprints);
+
+		if ($inField !== null) {
+			return $blueprints;
+		}
+
+		return $this->blueprints = $blueprints;
 	}
 
 	/**
@@ -172,7 +202,7 @@ abstract class ModelWithContent extends Model implements Identifiable
 	/**
 	 * Returns the content
 	 *
-	 * @throws InvalidArgumentException If the language for the given code does not exist
+	 * @throws NotFoundException If the language for the given code does not exist
 	 */
 	public function content(string|null $languageCode = null): Content
 	{
@@ -192,6 +222,9 @@ abstract class ModelWithContent extends Model implements Identifiable
 	 * Prepares the content that should be written
 	 * to the text file
 	 * @unstable
+	 *
+	 * @param array<string, mixed> $data
+	 * @return array<string, mixed>
 	 */
 	public function contentFileData(
 		array $data,
@@ -319,6 +352,9 @@ abstract class ModelWithContent extends Model implements Identifiable
 	 * converting all of them to their storable values
 	 *
 	 * @since 5.6.0
+	 *
+	 * @param array<string, mixed> $content
+	 * @return array<string, mixed>
 	 */
 	public function createContent(array $content = []): array
 	{
@@ -328,19 +364,6 @@ abstract class ModelWithContent extends Model implements Identifiable
 			->fill($fields->defaults())
 			->fill($content)
 			->toStoredValues();
-	}
-
-	/**
-	 * Creates default content for the model, by using our
-	 * Form class to generate the defaults, based on the
-	 * model's blueprint setup.
-	 *
-	 * @since 5.0.0
-	 * @deprecated 5.6.0 Use `::createContent()` instead
-	 */
-	public function createDefaultContent(): array
-	{
-		return $this->createContent();
 	}
 
 	/**
@@ -407,7 +430,7 @@ abstract class ModelWithContent extends Model implements Identifiable
 	{
 		$clone = $this->clone();
 
-		foreach (get_object_vars($clone) as $name => $default) {
+		foreach (array_keys(get_object_vars($clone)) as $name) {
 			if (method_exists($clone, $name) === true) {
 				$clone->$name();
 			}
@@ -435,20 +458,11 @@ abstract class ModelWithContent extends Model implements Identifiable
 	): static {
 		$value = (int)$this->content()->get($field)->value() + $by;
 
-		if ($max && $value > $max) {
+		if ($max !== null && $value > $max) {
 			$value = $max;
 		}
 
 		return $this->update([$field => $value]);
-	}
-
-	/**
-	 * Checks if the model is locked for the current user
-	 * @deprecated 5.0.0 Use `->lock()->isLocked()` instead
-	 */
-	public function isLocked(): bool
-	{
-		return $this->lock()->isLocked() === true;
 	}
 
 	/**
@@ -499,6 +513,8 @@ abstract class ModelWithContent extends Model implements Identifiable
 
 	/**
 	 * Creates a string query, starting from the model
+	 *
+	 * @param class-string|null $expect Class the result must be an instance of
 	 */
 	public function query(
 		string|null $query = null,
@@ -524,17 +540,6 @@ abstract class ModelWithContent extends Model implements Identifiable
 		}
 
 		return $result;
-	}
-
-	/**
-	 * Read the content from the content file
-	 * @internal
-	 * @deprecated 5.0.0 Use `->version()->read()` instead
-	 */
-	public function readContent(string|null $languageCode = null): array
-	{
-		Helpers::deprecated('$model->readContent() is deprecated. Use $model->version()->read() instead.', 'model-content-file'); // @codeCoverageIgnore
-		return $this->version()->read($languageCode ?? 'default') ?? [];
 	}
 
 	/**
@@ -578,29 +583,6 @@ abstract class ModelWithContent extends Model implements Identifiable
 		);
 
 		return $clone;
-	}
-
-	/**
-	 * @deprecated 5.0.0 Use $model->save() instead
-	 */
-	protected function saveContent(
-		array|null $data = null,
-		bool $overwrite = false
-	): static {
-		Helpers::deprecated('$model->saveContent() is deprecated. Use $model->save() instead.', 'model-content-file');
-		return $this->save($data, 'default', $overwrite);
-	}
-
-	/**
-	 * @deprecated 5.0.0 Use $model->save() instead
-	 */
-	protected function saveTranslation(
-		array|null $data = null,
-		string|null $languageCode = null,
-		bool $overwrite = false
-	): static {
-		Helpers::deprecated('$model->saveTranslation() is deprecated. Use $model->save() instead.', 'model-content-file');
-		return $this->save($data, $languageCode ?? 'default', $overwrite);
 	}
 
 	/**
@@ -694,9 +676,9 @@ abstract class ModelWithContent extends Model implements Identifiable
 	 * String template builder with automatic HTML escaping
 	 * @since 3.6.0
 	 *
-	 * @param string|null $template Template string or `null` to use the model ID
-	 * @param string|null $fallback Fallback for tokens in the template that cannot be replaced
-	 *                              (`null` to keep the original token)
+	 * @param $template Template string or `null` to use the model ID
+	 * @param $fallback Fallback for tokens in the template that cannot be replaced
+	 *                 (`null` to keep the original token)
 	 */
 	public function toSafeString(
 		string|null $template = null,
@@ -709,10 +691,10 @@ abstract class ModelWithContent extends Model implements Identifiable
 	/**
 	 * String template builder
 	 *
-	 * @param string|null $template Template string or `null` to use the model ID
-	 * @param string|null $fallback Fallback for tokens in the template that cannot be replaced
-	 *                              (`null` to keep the original token)
-	 * @param string $handler For internal use
+	 * @param $template Template string or `null` to use the model ID
+	 * @param $fallback Fallback for tokens in the template that cannot be replaced
+	 *                 (`null` to keep the original token)
+	 * @param $handler For internal use
 	 */
 	public function toString(
 		string|null $template = null,
@@ -728,23 +710,12 @@ abstract class ModelWithContent extends Model implements Identifiable
 			throw new InvalidArgumentException(message: 'Invalid toString handler'); // @codeCoverageIgnore
 		}
 
-		$result = Str::$handler($template, array_replace([
+		return Str::$handler($template, array_replace([
 			'kirby'             => $this->kirby(),
 			'site'              => $this instanceof Site ? $this : $this->site(),
 			'model'             => $this,
 			static::CLASS_ALIAS => $this,
 		], $data), ['fallback' => $fallback]);
-
-		return $result;
-	}
-
-	/**
-	 * Makes it possible to convert the entire model
-	 * to a string. Mostly useful for debugging
-	 */
-	public function __toString(): string
-	{
-		return (string)$this->id();
 	}
 
 	/**
@@ -779,6 +750,7 @@ abstract class ModelWithContent extends Model implements Identifiable
 	/**
 	 * Updates the model data
 	 *
+	 * @param array<string, mixed>|null $input
 	 * @throws InvalidArgumentException If the input array contains invalid values
 	 */
 	#[BlockCollectionAccess]
@@ -842,19 +814,5 @@ abstract class ModelWithContent extends Model implements Identifiable
 	public function versions(): Versions
 	{
 		return Versions::load($this);
-	}
-
-	/**
-	 * Low level data writer method
-	 * to store the given data on disk or anywhere else
-	 * @internal
-	 * @deprecated 5.0.0 Use `->version()->save()` instead
-	 */
-	#[BlockCollectionAccess]
-	public function writeContent(array $data, string|null $languageCode = null): bool
-	{
-		Helpers::deprecated('$model->writeContent() is deprecated. Use $model->version()->save() instead.', 'model-content-file'); // @codeCoverageIgnore
-		$this->version()->save($data, $languageCode ?? 'default', true);
-		return true;
 	}
 }

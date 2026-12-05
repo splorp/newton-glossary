@@ -6,9 +6,9 @@ use Closure;
 use Kirby\Cms\App;
 use Kirby\Cms\User;
 use Kirby\Exception\PermissionException;
+use Kirby\Panel\Ui\Button;
 use Kirby\Panel\Ui\Component;
 use Kirby\Toolkit\HasI18n;
-use Kirby\Toolkit\Str;
 use SensitiveParameter;
 
 /**
@@ -25,10 +25,16 @@ abstract class Challenge
 
 	protected App $kirby;
 
+	/**
+	 * Must not throw or have side effects, as challenges
+	 * are also created to check if they are available
+	 */
 	public function __construct(
 		protected User $user,
+		protected string $type,
 		protected string $mode,
-		protected int $timeout
+		protected int $timeout,
+		protected array $options = []
 	) {
 		$this->kirby = $user->kirby();
 	}
@@ -63,15 +69,6 @@ abstract class Challenge
 	}
 
 	/**
-	 * Returns the form component definition for this challenge's verification step
-	 * @codeCoverageIgnore
-	 */
-	public function form(Pending $pending): Component|array
-	{
-		return [];
-	}
-
-	/**
 	 * Generates a random one-time auth code or similar challenge data
 	 * and returns it for later verification.
 	 *
@@ -81,32 +78,42 @@ abstract class Challenge
 	abstract public function create(): Pending|null;
 
 	/**
+	 * Returns the form component definition for this challenge's verification step
+	 * @codeCoverageIgnore
+	 */
+	public function form(Pending $pending): Component|array
+	{
+		return [];
+	}
+
+	/**
 	 * Returns an icon name used to represent
 	 * the challenge, e.g. on the login view
 	 * @codeCoverageIgnore
 	 */
-	public static function icon(): string
+	public function icon(): string
 	{
 		return 'key';
 	}
 
 	/**
 	 * Checks whether the challenge is available
-	 * for the specific user and purpose
-	 *
-	 * @param User $user User the code will be generated for
-	 * @param 'login'|'password-reset'|'2fa' $mode Purpose of the code
+	 * for its user and purpose
 	 */
-	public static function isAvailable(User $user, string $mode): bool
+	public function isAvailable(): bool
 	{
 		return true;
 	}
 
 	/**
-	 * Checks whether the challenge is generally enabled on this site
+	 * Checks whether the challenge is generally enabled on this site.
+	 * Static, as it is checked without a user (e.g. for guests).
 	 */
-	public static function isEnabled(Auth $auth): bool
-	{
+	public static function isEnabled(
+		Auth $auth,
+		string $type,
+		array $options = []
+	): bool {
 		return true;
 	}
 
@@ -120,7 +127,17 @@ abstract class Challenge
 	}
 
 	/**
+	 * Returns the label used to represent
+	 * the challenge, e.g. on the login view
+	 */
+	public function label(): string
+	{
+		return static::i18n('login.challenge.' . $this->type() . '.label');
+	}
+
+	/**
 	 * Returns the purpose of the challenge
+	 *
 	 * @return 'login'|'password-reset'|'2fa'
 	 */
 	public function mode(): string
@@ -129,17 +146,29 @@ abstract class Challenge
 	}
 
 	/**
+	 * Returns the config options for this challenge
+	 */
+	public function options(): array
+	{
+		return $this->options;
+	}
+
+	/**
 	 * Returns an array of buttons that will be
 	 * used as entries in the user security settings drawer
 	 * @codeCoverageIgnore
+	 *
+	 * @return list<Button>
 	 */
-	public static function settings(User $user): array
+	public function settings(): array
 	{
 		return [];
 	}
 
 	/**
 	 * Returns the submit button definition for the challenge form
+	 *
+	 * @return array{icon: string, label: string}
 	 */
 	protected function submit(): array
 	{
@@ -157,9 +186,13 @@ abstract class Challenge
 		return $this->timeout;
 	}
 
+	/**
+	 * Returns the identifier the challenge
+	 * is registered with (e.g. 'email')
+	 */
 	public function type(): string
 	{
-		return Str::camelToKebab(lcfirst(basename(str_replace(['\\', 'Challenge'], ['/', ''], static::class))));
+		return $this->type;
 	}
 
 	/**

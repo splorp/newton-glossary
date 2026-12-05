@@ -8,9 +8,9 @@ use Iterator as PhpIterator;
 use IteratorAggregate;
 
 /**
- * Extended version of PHP's iterator
- * class that builds the foundation of our
- * Collection class.
+ * Iterable and countable wrapper around
+ * a data array that builds the foundation
+ * of our Collection class.
  *
  * @copyright Bastian Allgeier
  * @license   https://opensource.org/licenses/MIT
@@ -32,6 +32,32 @@ class Iterator implements Countable, IteratorAggregate
 	}
 
 	/**
+	 * Simplified var_dump output
+	 * @codeCoverageIgnore
+	 */
+	public function __debugInfo(): array
+	{
+		return $this->data;
+	}
+
+	/**
+	 * Checks if the current key is set
+	 * @param TKey $key
+	 */
+	public function __isset(mixed $key): bool
+	{
+		return $this->has($key);
+	}
+
+	/**
+	 * Counts all elements
+	 */
+	public function count(): int
+	{
+		return count($this->data);
+	}
+
+	/**
 	 * Returns an iterator for the elements
 	 * @return PhpIterator<TKey, TValue>
 	 */
@@ -41,85 +67,12 @@ class Iterator implements Countable, IteratorAggregate
 	}
 
 	/**
-	 * Returns the current key
-	 * @deprecated
-	 * @todo Remove in v6
-	 * @return TKey|null
+	 * Checks by key if an element is included
+	 * @param TKey $key
 	 */
-	public function key(): int|string|null
+	public function has(mixed $key): bool
 	{
-		return key($this->data);
-	}
-
-	/**
-	 * Returns an array of all keys
-	 */
-	public function keys(): array
-	{
-		return array_keys($this->data);
-	}
-
-	/**
-	 * Returns the current element
-	 * @deprecated
-	 * @todo Remove in v6
-	 * @return TValue
-	 */
-	public function current(): mixed
-	{
-		return current($this->data);
-	}
-
-	/**
-	 * Moves the cursor to the previous element
-	 * and returns it
-	 * @deprecated
-	 * @todo Remove in v6
-	 * @return TValue
-	 */
-	public function prev(): mixed
-	{
-		return prev($this->data);
-	}
-
-	/**
-	 * Moves the cursor to the next element
-	 * and returns it
-	 * @deprecated
-	 * @todo Remove in v6
-	 * @return TValue
-	 */
-	public function next(): mixed
-	{
-		return next($this->data);
-	}
-
-	/**
-	 * Moves the cursor to the first element
-	 * @deprecated
-	 * @todo Remove in v6
-	 */
-	public function rewind(): void
-	{
-		reset($this->data);
-	}
-
-	/**
-	 * Checks if the current element is valid
-	 * @deprecated
-	 * @todo Remove in v6
-	 */
-	public function valid(): bool
-	{
-		return key($this->data) !== null;
-	}
-
-	/**
-	 * Counts all elements
-	 */
-	public function count(): int
-	{
-		return count($this->data);
+		return array_key_exists($key, $this->data) === true;
 	}
 
 	/**
@@ -145,29 +98,10 @@ class Iterator implements Countable, IteratorAggregate
 	}
 
 	/**
-	 * Checks by key if an element is included
-	 * @param TKey $key
+	 * Returns an array of all keys
 	 */
-	public function has(mixed $key): bool
+	public function keys(): array
 	{
-		return array_key_exists($key, $this->data) === true;
-	}
-
-	/**
-	 * Checks if the current key is set
-	 * @param TKey $key
-	 */
-	public function __isset(mixed $key): bool
-	{
-		return $this->has($key);
-	}
-
-	/**
-	 * Simplified var_dump output
-	 * @codeCoverageIgnore
-	 */
-	public function __debugInfo(): array
-	{
-		return $this->data;
+		return array_keys($this->data);
 	}
 }

@@ -46,21 +46,6 @@ abstract class LazyCollection extends Collection
 	protected bool $initialized = true;
 
 	/**
-	 * Temporary auto-hydration whenever a collection
-	 * method is called; some methods may not need raw
-	 * access to all collection data, so performance
-	 * will be improved if methods call initialization
-	 * or hydration themselves only if they need it
-	 * @deprecated
-	 * @todo Remove this in v6
-	 */
-	public function __call(string $key, $arguments)
-	{
-		$this->hydrate();
-		return parent::__call($key, $arguments);
-	}
-
-	/**
 	 * Low-level getter for elements
 	 *
 	 * @return TValue|null
@@ -73,7 +58,7 @@ abstract class LazyCollection extends Collection
 		// or "element found but not hydrated"
 		if (
 			$element === null &&
-			(array_key_exists($key, $this->data) || $this->initialized === false)
+			(array_key_exists($key, $this->data) === true || $this->initialized === false)
 		) {
 			return $this->hydrateElement($key);
 		}
@@ -90,14 +75,14 @@ abstract class LazyCollection extends Collection
 		// might bring back the element that was unset
 		$this->initialize();
 
-		return parent::__unset($key);
+		parent::__unset($key);
 	}
 
 	/**
 	 * Creates chunks of the same size.
 	 * The last chunk may be smaller
 	 *
-	 * @param int $size Number of elements per chunk
+	 * @param $size Number of elements per chunk
 	 * @return static A new collection with an element for each chunk and
 	 *                a sub collection in each chunk
 	 */
@@ -120,23 +105,18 @@ abstract class LazyCollection extends Collection
 	}
 
 	/**
-	 * Returns the current element
-	 * @deprecated
-	 * @todo Remove in v6
+	 * Getter and setter for the data
 	 *
-	 * @return TValue
+	 * @return array|$this
 	 */
-	public function current(): mixed
+	public function data(array|null $data = null): array|static
 	{
-		$current = parent::current();
-
-		// `$current === null` could mean "empty collection"
-		// or "element found but not hydrated"
-		if ($current === null && $key = $this->key()) {
-			return $this->hydrateElement($key);
+		// to return the data, we need all values present
+		if ($data === null) {
+			$this->hydrate();
 		}
 
-		return $current;
+		return parent::data($data);
 	}
 
 	/**
@@ -372,29 +352,6 @@ abstract class LazyCollection extends Collection
 	}
 
 	/**
-	 * Moves the cursor to the next element
-	 * and returns it
-	 * @deprecated
-	 * @todo Remove in v6
-	 *
-	 * @return TValue
-	 */
-	public function next(): mixed
-	{
-		$this->initialize();
-
-		$next = parent::next();
-
-		// `$next === null` could mean "empty collection"
-		// or "element found but not hydrated"
-		if ($next === null && $key = $this->key()) {
-			return $this->hydrateElement($key);
-		}
-
-		return $next;
-	}
-
-	/**
 	 * Returns the nth element from the collection
 	 *
 	 * @return TValue|null
@@ -440,29 +397,6 @@ abstract class LazyCollection extends Collection
 	}
 
 	/**
-	 * Moves the cursor to the previous element
-	 * and returns it
-	 * @deprecated
-	 * @todo Remove in v6
-	 *
-	 * @return TValue
-	 */
-	public function prev(): mixed
-	{
-		$this->initialize();
-
-		$prev = parent::prev();
-
-		// `$prev === null` could mean "empty collection"
-		// or "element found but not hydrated"
-		if ($prev === null && $key = $this->key()) {
-			return $this->hydrateElement($key);
-		}
-
-		return $prev;
-	}
-
-	/**
 	 * Returns a new collection consisting of random elements,
 	 * from the original collection, shuffled or ordered
 	 */
@@ -488,8 +422,8 @@ abstract class LazyCollection extends Collection
 	/**
 	 * Returns a slice of the object
 	 *
-	 * @param int $offset The optional index to start the slice from
-	 * @param int|null $limit The optional number of elements to return
+	 * @param $offset The optional index to start the slice from
+	 * @param $limit The optional number of elements to return
 	 * @return $this|static
 	 */
 	public function slice(
