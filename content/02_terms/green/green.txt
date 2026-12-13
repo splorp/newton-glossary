@@ -25,6 +25,7 @@ Related:
 - /terms/leibniz
 - /terms/newton-os
 - /terms/newton-re
+- /terms/pda-notes
 - /terms/poor-mans-newton
 
 ----

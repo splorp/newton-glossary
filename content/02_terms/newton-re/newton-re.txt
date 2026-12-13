@@ -28,6 +28,7 @@ Related:
 - /terms/leibniz
 - /terms/newtc
 - /terms/newton-os
+- /terms/pda-notes
 - /terms/poor-mans-newton
 - /terms/rom
 - /terms/vsnewt

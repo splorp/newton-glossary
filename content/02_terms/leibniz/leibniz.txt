@@ -41,6 +41,7 @@ Related:
 - /terms/newton-os
 - /terms/newton-re
 - /terms/newton-toolkit
+- /terms/pda-notes
 - /terms/poor-mans-newton
 - /terms/ralph
 - /terms/runt

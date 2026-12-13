@@ -1,0 +1,36 @@
+Title: PDA Notes
+
+----
+
+Date: 13 December 2026
+
+----
+
+Text:
+
+An (link: /terms/application text: application) developed by Richard Northcott that replicates the features and user experience of (link: /terms/newton=os text: Newton OS) on iOS and iPadOS devices.
+
+----
+
+Resource:
+
+- [Enfour: PDA Notes](https://www.enfour.com/pda/notes/)
+- [Press Release: Enfour releases PDA Notes for iPhone and iPad](https://www.enfour.com/news/pda-notes/)
+
+----
+
+Related:
+
+- /terms/einstein
+- /terms/gnuton
+- /terms/green
+- /terms/leibniz
+- /terms/newton-os
+- /terms/newton-re
+- /terms/poor-mans-newton
+
+----
+
+Source:
+
+- /sources/enfour

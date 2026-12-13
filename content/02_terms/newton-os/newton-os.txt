@@ -37,3 +37,4 @@ Related:
 - /terms/newton-recognition-architecture
 - /terms/nos
 - /terms/operating-system
+- /terms/pda-notes
