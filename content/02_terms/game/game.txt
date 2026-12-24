@@ -12,6 +12,10 @@ An (link: /terms/application text: application) found on the (link: /terms/getti
 
 Officially titled (link: /terms/calligrapher text: CalliGrapher), the game was co-developed by (link: /sources/paragraph text: ParaGraph International) and [Apple](https://www.apple.com/) to encourage users to practice their handwriting, while gathering information to help improve the accuracy of the (link: /terms/handwriting-recognition text: handwriting recognition) system.
 
+(image: /assets/images/game-2x.gif alt: Screenshot of the Handwriting Game” width: 242)
+
+In the game, words appear as animated, snake-like creatures traveling across the (link: /terms/screen text: screen). The goal was to correctly write the words in a (link: /terms/field text: field) before the creatures become trapped and can no longer move.
+
 In prerelease versions of (link: /terms/newton-os text: Newton OS) 1.0, the game was also referred to as (link: /terms/handwriting-game text: Handwriting Game).
 
 ----
