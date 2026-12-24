@@ -44,6 +44,7 @@ Related:
 - /terms/clank
 - /terms/click
 - /terms/cuckoo
+- /terms/cups
 - /terms/do-re-mi
 - /terms/drawer-closing
 - /terms/drawer-opening

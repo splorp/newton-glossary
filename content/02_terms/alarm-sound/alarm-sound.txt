@@ -35,6 +35,7 @@ Related:
 - /terms/clank
 - /terms/click
 - /terms/clock
+- /terms/cups
 - /terms/do-re-mi
 - /terms/drawer-closing
 - /terms/drawer-opening

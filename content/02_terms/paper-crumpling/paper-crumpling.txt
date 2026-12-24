@@ -30,6 +30,7 @@ Related:
 - /terms/clank
 - /terms/click
 - /terms/crumple
+- /terms/cups
 - /terms/delete
 - /terms/do-re-mi
 - /terms/drawer-closing

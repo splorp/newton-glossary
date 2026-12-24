@@ -19,6 +19,7 @@ In prerelease versions of (link: /terms/newton-os text: Newton OS) 1.0, the game
 Related:
 
 - /terms/calligrapher
+- /terms/cups
 - /terms/getting-started-card
 - /terms/handwriting-game
 - /terms/handwriting-instructor

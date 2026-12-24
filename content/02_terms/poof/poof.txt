@@ -29,6 +29,7 @@ Related:
 - /terms/chord
 - /terms/clank
 - /terms/click
+- /terms/cups
 - /terms/delete
 - /terms/do-re-mi
 - /terms/drawer-closing

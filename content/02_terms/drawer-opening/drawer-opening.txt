@@ -31,6 +31,7 @@ Related:
 - /terms/chord
 - /terms/clank
 - /terms/click
+- /terms/cups
 - /terms/do-re-mi
 - /terms/drawer-closing
 - /terms/draweropen
