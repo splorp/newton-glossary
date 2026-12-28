@@ -1,0 +1,17 @@
+Title: zapBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/chirp text: Chirp)
+
+----
+
+Source:
+
+- /sources/newton-framework

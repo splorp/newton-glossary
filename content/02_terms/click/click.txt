@@ -12,6 +12,8 @@ The (link: /terms/pen-sound-effects text: pen sound effect) made by a Newton dev
 
 On Newton devices running (link: /terms/newton-os text: Newton OS) 2.0 and later, Click is also one of the options for the (link: /terms/alert-sound text: alert sound) which can be selected in the (link: /terms/sound text: Sound) section of the (link: /terms/prefs text: Prefs) application.
 
+Also referred to as (link: /terms/clickbeep text: clickBeep).
+
 ----
 
 Related:
@@ -28,6 +30,7 @@ Related:
 - /terms/chirp
 - /terms/chord
 - /terms/clank
+- /terms/clickbeep
 - /terms/cups
 - /terms/do-re-mi
 - /terms/drawer-closing
