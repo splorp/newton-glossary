@@ -12,6 +12,8 @@ An (link: /terms/alert-sound text: alert sound) which can be selected in the (li
 
 Do Re Mi is only available as an alert sound in (link: /terms/newton-os text: Newton OS) 2.0 and later.
 
+Also referred to as (link: /terms/pleasantbeep text: pleasantBeep).
+
 ----
 
 Related:
@@ -40,6 +42,7 @@ Related:
 - /terms/page-flipping
 - /terms/paper-crumpling
 - /terms/pen-sound-effects
+- /terms/pleasantbeep
 - /terms/plunk
 - /terms/poof
 - /terms/psssssst

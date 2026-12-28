@@ -1,0 +1,17 @@
+Title: pleasantBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/do-re-mi text: Do Re Mi)
+
+----
+
+Source:
+
+- /sources/newton-framework

@@ -1,0 +1,17 @@
+Title: bizarreBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/echo text: Echo)
+
+----
+
+Source:
+
+- /sources/newton-framework

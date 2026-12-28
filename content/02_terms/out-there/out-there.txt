@@ -12,6 +12,8 @@ An (link: /terms/alert-sound text: alert sound) which can be selected in the (li
 
 Out There is only available as an alert sound in (link: /terms/newton-os text: Newton OS) 2.0 and later.
 
+Also referred to as (link: /terms/whackybeep text: whackyBeep).
+
 ----
 
 Related:
@@ -50,6 +52,7 @@ Related:
 - /terms/trill
 - /terms/typewriter
 - /terms/volume
+- /terms/whackybeep
 - /terms/wheep
 - /terms/whoop
 - /terms/xylo

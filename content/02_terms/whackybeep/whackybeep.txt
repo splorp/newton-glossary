@@ -1,0 +1,17 @@
+Title: whackyBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/out-there text: Do Re Mi)
+
+----
+
+Source:
+
+- /sources/newton-framework

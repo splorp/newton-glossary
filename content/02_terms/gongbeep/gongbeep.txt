@@ -1,0 +1,17 @@
+Title: gongBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/gong text: Gong)
+
+----
+
+Source:
+
+- /sources/newton-framework
