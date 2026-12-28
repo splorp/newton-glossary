@@ -1,0 +1,17 @@
+Title: alerterBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/spring text: Spring)
+
+----
+
+Source:
+
+- /sources/newton-framework

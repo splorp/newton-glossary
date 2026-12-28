@@ -1,0 +1,17 @@
+Title: wilderBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/birdie text: Birdie)
+
+----
+
+Source:
+
+- /sources/newton-framework

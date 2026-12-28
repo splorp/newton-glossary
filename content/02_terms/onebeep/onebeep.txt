@@ -1,0 +1,17 @@
+Title: oneBeep
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+See: (link: /terms/buzzer text: Buzzer)
+
+----
+
+Source:
+
+- /sources/newton-framework

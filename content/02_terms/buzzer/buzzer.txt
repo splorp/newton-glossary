@@ -14,6 +14,8 @@ Buzzer is only available as an alert sound in (link: /terms/newton-os text: Newt
 
 A different sound named Buzzer also makes an appearance in the prerelease (link: /terms/notepad text: Notepad) device.
 
+Also referred to as (link: /terms/onebeep text: oneBeep).
+
 ----
 
 Related:
@@ -39,6 +41,7 @@ Related:
 - /terms/grind
 - /terms/hot-dog-song
 - /terms/keysound
+- /terms/onebeep
 - /terms/out-there
 - /terms/page-flipping
 - /terms/paper-crumpling
