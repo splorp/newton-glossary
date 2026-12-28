@@ -1,0 +1,17 @@
+Title: Newton Framework ROM Data
+
+----
+
+Date: 28 December 2026
+
+----
+
+Text:
+
+A set of files containing lists of (link: /terms/function text: functions), (link: /terms/symbol text: symbols), (link: /terms/magic-pointer text: magic pointers), and other data extracted from the (link: /terms/newton-os text: Newton OS) ROM. The files are included with the (link: /terms/newton-framework text: Newton Framework) software development framework created by (link: /sources/simon-bell text: Simon Bell).
+
+----
+
+Resource:
+
+- [GitHub: Newton Framework](https://github.com/newtonresearch/newton-framework)
