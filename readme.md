@@ -11,4 +11,4 @@ Suggestions or corrections?
 
 [glossary@splorp.com](mailto:glossary@splorp.com)
 
-Copyright © 2001–2026 Grant Hutchinson
+Copyright © 2001–2027 Grant Hutchinson
